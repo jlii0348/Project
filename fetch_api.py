@@ -15,8 +15,7 @@ def fetch_weather_data(latitude, longitude,start_date=None, end_date=None):
         end_date = datetime.today().strftime('%Y-%m-%d')
 
 
-    url = f"https://api.open-meteo.com/v1/forecast?latitude={latitude}&longitude={longitude}&daily=temperature_2m_max,temperature_2m_min,rain_sum&timezone=auto&start_date={start_date}&end_date={end_date}"
-
+    url = f"https://archive-api.open-meteo.com/v1/archive?latitude={latitude}&longitude={longitude}&daily=temperature_2m_max,temperature_2m_min,rain_sum&timezone=auto&start_date={start_date}&end_date={end_date}"
 
     response = requests.get(url)
     if response.status_code == 200:
@@ -25,7 +24,7 @@ def fetch_weather_data(latitude, longitude,start_date=None, end_date=None):
         return f"Error: {response.status_code}"
 
 
-weather_data = fetch_weather_data(-37.810272, 144.962646, "2024-01-01")
+weather_data = fetch_weather_data(-33.870453, 151.208755, "2024-01-01")
 
 #df = pd.DataFrame.from_dict(weather_data['daily'])
 #print(df)
