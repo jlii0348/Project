@@ -47,9 +47,11 @@ db = mysql.connector.connect(
     host = "localhost",
     user = "root",
     password = "FIT3161_3163_Proj08",
-    database = "CREATE DATABASE FIT3161_3163_Proj08" #when running locally for the first time comment this line out and uncomment/run the line below: cursor.execute("CREATE DATABASE FIT3161_3163_Proj08")
+    database = "FIT3161_3163_Proj08" #when running locally for the first time comment this line out and uncomment/run the line below: cursor.execute("CREATE DATABASE FIT3161_3163_Proj08")
 )
 
 
 cursor = db.cursor()
 #cursor.execute("CREATE DATABASE FIT3161_3163_Proj08")
+
+#cursor.execute(CREATE TABLE daily_weather (id INT AUTO_INCREMENT PRIMARY KEY, date DATE NOT NULL, location , temperature_max FLOAT, temperature_min FLOAT, rainfall FLOAT);
