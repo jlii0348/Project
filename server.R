@@ -1,7 +1,6 @@
 if(!require(shiny)) install.packages("shiny", repos = "http://cran.us.r-project.org")
 if(!require(shinyalert)) install.packages("shinyalert", repos = "http://cran.us.r-project.org")
 if(!require(leaflet)) install.packages("leaflet", repos = "http://cran.us.r-project.org")
-if(!require(dpylr)) install.packages("dpylr", repos = "http://cran.us.r-project.org")
 
 au_cities <- read.csv("au.csv")
 
