@@ -4,7 +4,7 @@ if (!require(leaflet)) install.packages("leaflet", repos = "http://cran.us.r-pro
 if (!require(sf)) install.packages("sf", repos = "http://cran.us.r-project.org")
 
 au_cities <- read.csv("au.csv")
-suburb <- st_read("suburb.geojson")
+cities <- st_read("cities.geojson")
 
 server <- function(input, output) {
   shinyalert(
@@ -21,12 +21,12 @@ server <- function(input, output) {
   )
 
   output$map <- renderLeaflet({
-    leaflet(suburb, options = leafletOptions(
+    leaflet(cities, options = leafletOptions(
       dragging = TRUE, zoomControl = TRUE, minZoom = 4, maxZoom = 6
     )) %>%
       addTiles() %>%
       addPolygons(
-        data = suburb,
+        data = cities,
         # fillColor = "lightblue",
         color = "lightblue",
         weight = 1,
@@ -36,7 +36,7 @@ server <- function(input, output) {
           color = "white", weight = 2,
           bringToFront = TRUE
         ),
-        label = ~scc_name,
+        label = ~lga_name,
         labelOptions = labelOptions(
           style = list("color" = "purple"),
           textsize = "12px",
