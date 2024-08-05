@@ -3,31 +3,36 @@ if (!require(shinyalert)) install.packages("shinyalert", repos = "http://cran.us
 if (!require(leaflet)) install.packages("leaflet", repos = "http://cran.us.r-project.org")
 if (!require(sf)) install.packages("sf", repos = "http://cran.us.r-project.org")
 
-au_cities <- read.csv("au.csv")
-suburb <- st_read("suburb.geojson")
+cities <- st_read("cities_map.geojson")
 
-server <- function(input, output) {
+# Define server logic
+server <- function(input, output, session) {
+  # Show welcome alert
   shinyalert(
-    title = "Welcome!",
-    text = "This map shows major cities with their corresponding names.", # finalise the welcome
+    title = "Welcome to Australian Weather Visualisation!",
+    text = "Utilise our interactive tool to investigate the dynamics of Australia's climates.<br>
+    Using datasets from the Australia Bureau of Meteorology.<br>
+    You will be able to compare rainfall and temperature in different Australian cities across multiple years.<br>
+    <br>  Enjoy!", 
     closeOnEsc = FALSE,
-    closeOnClickOutside = FALSE,
+    closeOnClickOutside = TRUE,
     html = TRUE,
     showConfirmButton = TRUE,
-    confirmButtonText = "Return",
-    confirmButtonCol = "#3085d6", # finalise the colour
+    confirmButtonText = "Go Explore!",
+    confirmButtonCol = "#3085d6",
     timer = 0,
-    animation = TRUE
+    animation = TRUE,
+    size = "m"
   )
 
+  # Render the leaflet map
   output$map <- renderLeaflet({
-    leaflet(suburb, options = leafletOptions(
+    leaflet(cities, options = leafletOptions(
       dragging = TRUE, zoomControl = TRUE, minZoom = 4, maxZoom = 6
     )) %>%
       addTiles() %>%
       addPolygons(
-        data = suburb,
-        # fillColor = "lightblue",
+        data = cities,
         color = "lightblue",
         weight = 1,
         opacity = 1,
@@ -36,7 +41,7 @@ server <- function(input, output) {
           color = "white", weight = 2,
           bringToFront = TRUE
         ),
-        label = ~scc_name,
+        label = ~lga_name,
         labelOptions = labelOptions(
           style = list("color" = "purple"),
           textsize = "12px",
@@ -45,6 +50,27 @@ server <- function(input, output) {
       ) %>%
       setView(lng = 133.7751, lat = -25.2744, zoom = 4) %>%
       setMaxBounds(lng1 = 112.9211, lat1 = -43.6346, lng2 = 153.6397, lat2 = -10.6682)
+  })
+  
+  # Update city choices for selectizeInput
+  updateSelectizeInput(session, 'city', choices = cities$lga_name, server = TRUE)
+  
+  # Observe the search button
+  observeEvent(input$search, {
+    city <- input$city
+    city_data <- cities[cities$lga_name == city, ]
+    
+    if (nrow(city_data) > 0) {
+      coords <- st_coordinates(city_data)[1, ]
+      lng <- coords["X"]
+      lat <- coords["Y"]
+      leafletProxy("map") %>% 
+       clearMarkers() %>%
+        setView(lng = lng, lat = lat, zoom = 10) %>%
+        addMarkers(lng = lng, lat = lat, popup = city)
+    } else {
+      shinyalert("City not found", "Please select a valid city from the dropdown.", type = "error")
+    }
   })
 }
 
