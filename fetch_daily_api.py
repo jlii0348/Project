@@ -30,7 +30,7 @@ def fetch_daily_data(latitude, longitude):
 weather_data = fetch_daily_data(-36.01193158762528, 148.786320441595)
 print(weather_data['daily'])
 
-dfLocations = pd.read_csv('georef-australia-state-suburb.csv', sep = ';')
+dfLocations = pd.read_csv('georef-australia-local-government-area@public.csv', sep = ';')
 dfLocations[['Latitude', 'Longitude']] = dfLocations['Geo Point'].str.split(', ', expand=True)
 dfLocations['Latitude'] = dfLocations['Latitude'].astype(float)
 dfLocations['Longitude'] = dfLocations['Longitude'].astype(float)
@@ -46,7 +46,7 @@ for index, row in dfLocations.iterrows():
 
     weather_data = fetch_daily_data(row['Latitude'], row['Longitude'])
     sql_stmt = "INSERT INTO daily_weather (date, location,temperature_max,temperature_min,rainfall) VALUES " \
-               + str((weather_data['daily']['time'],row['Official Name Suburb'], weather_data['daily']['temperature_2m_max'], weather_data['daily']['temperature_2m_min'], weather_data['daily']['rain_sum']))
+               + str((weather_data['daily']['time'],row['Official Name Local Government Area'], weather_data['daily']['temperature_2m_max'], weather_data['daily']['temperature_2m_min'], weather_data['daily']['rain_sum']))
 
     print(sql_stmt) #testing
     #cursor.execute(sql_stmt); #will actually insert into database

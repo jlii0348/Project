@@ -8,24 +8,18 @@ import mysql.connector #pip install mysql-connector-python
 from datetime import datetime, timedelta
 import requests
 
+'''
+NOTE: RUN "Localhost_Database_Initialisation" FIRST BEFORE EXECUTING THIS FILE
+'''
+
 db = mysql.connector.connect(
     host = "localhost",
     user = "root",
     password = "FIT3161_3163_Proj08",
-    database = "FIT3161_3163_Proj08" #when running locally for the first time COMMENT this line out and uncomment/run the line below: cursor.execute("CREATE DATABASE FIT3161_3163_Proj08")
+    database = "FIT3161_3163_Proj08"
 )
 
 cursor = db.cursor()
-'''
-#The following 2 lines are required for initial database setup before running insertion. 
-cursor.execute("CREATE DATABASE FIT3161_3163_Proj08")
-cursor.execute('CREATE TABLE daily_weather (id INT AUTO_INCREMENT PRIMARY KEY, date DATE NOT NULL, location VARCHAR(255) NOT NULL, temperature_max FLOAT, temperature_min FLOAT, rainfall FLOAT)');
-
-#Checks that the table creation was succesfull
-cursor.execute("describe daily_weather") 
-for i in cursor:
-    print(i)
-'''
 
 
 def fetch_historical_data(latitude, longitude,start_date=None, end_date=None):
@@ -51,7 +45,7 @@ def fetch_historical_data(latitude, longitude,start_date=None, end_date=None):
 #print(weather_data)
 
 
-dfLocations = pd.read_csv('georef-australia-state-suburb.csv', sep = ';')
+dfLocations = pd.read_csv('georef-australia-local-government-area@public.csv', sep = ';')
 dfLocations[['Latitude', 'Longitude']] = dfLocations['Geo Point'].str.split(', ', expand=True)
 dfLocations['Latitude'] = dfLocations['Latitude'].astype(float)
 dfLocations['Longitude'] = dfLocations['Longitude'].astype(float)
@@ -75,11 +69,11 @@ for index, row in dfLocations.iterrows():
     weather_data = fetch_historical_data(row['Latitude'], row['Longitude'],"2024-01-01","2024-07-30" )
     sql_stmt = "INSERT INTO daily_weather (date, location,temperature_max,temperature_min,rainfall) VALUES "
     for i in range(len(weather_data['daily']['time']) - 1):
-        sql_stmt = sql_stmt + str((weather_data['daily']['time'][i], row['Official Name Suburb'],
+        sql_stmt = sql_stmt + str((weather_data['daily']['time'][i], row['Official Name Local Government Area'],
                                    weather_data['daily']['temperature_2m_max'][i],
                                    weather_data['daily']['temperature_2m_min'][i],
                                    weather_data['daily']['rain_sum'][i])) + ", "
-    sql_stmt = sql_stmt + str((weather_data['daily']['time'][i + 1], row['Official Name Suburb'],
+    sql_stmt = sql_stmt + str((weather_data['daily']['time'][i + 1], row['Official Name Local Government Area'],
                                weather_data['daily']['temperature_2m_max'][i + 1],
                                weather_data['daily']['temperature_2m_min'][i + 1],
                                weather_data['daily']['rain_sum'][i + 1]))
