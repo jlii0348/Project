@@ -4,10 +4,10 @@ if (!require(DBI)) install.packages("DBI")
 if (!require(RMySQL)) install.packages("RMySQL")
 
 conn <- dbConnect(RMySQL::MySQL(), dbname = "FIT3161_3163_Proj08", host = "localhost", 
-                  username = "root", password = "FIT3161_3163_Proj08")
+                  username = "root", password = "Cilongokfam221298!")
 
 
-query <- paste("SELECT * FROM daily_weather WHERE date = '2024-01-04' AND location = 'Sandy Hollow'")
+query <- paste("SELECT * FROM daily_weather")
 dbGetQuery(conn, query)
 
 print("end")
