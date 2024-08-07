@@ -39,6 +39,11 @@ ui <- fluidPage(
         margin-top: -15px; /* Move button closer to the input field */
         padding: 6px 10px; /* Adjust padding for better alignment */
       }
+      .toggle-button {
+        margin-left: 10px; /* Adjust margin to separate from search button */
+        margin-top: -15px; /* Align vertically with the search button */
+        padding: 6px 10px; /* Adjust padding for better alignment */
+      }
     "))
   ),
 
@@ -47,7 +52,10 @@ ui <- fluidPage(
   absolutePanel(top = 10, left = 10, draggable = TRUE,
     div(class = "search-container",
       selectizeInput("city", NULL, choices = NULL, options = list(placeholder = 'Search for cities...')),
-      actionButton("search", label = NULL, icon = icon("search"))   )
+      actionButton("search", label = NULL, icon = icon("search")),
+      actionButton("toggle_heatmap", label = "Toggle Heatmap", class = "toggle-button")
+    )
   )
 )
+
 
