@@ -15,7 +15,7 @@ NOTE: RUN "Localhost_Database_Initialisation" FIRST BEFORE EXECUTING THIS FILE
 db = mysql.connector.connect(
     host = "localhost",
     user = "root",
-    password = "FIT3161_3163_Proj08",
+    password = "Cilongokfam221298!",
     database = "FIT3161_3163_Proj08"
 )
 
@@ -67,7 +67,7 @@ print(i, '%')
 for index, row in dfLocations.iterrows():
 
     weather_data = fetch_historical_data(row['Latitude'], row['Longitude'],"2024-01-01","2024-07-30" )
-    sql_stmt = "INSERT INTO daily_weather (date, location,temperature_max,temperature_min,rainfall) VALUES "
+    sql_stmt = "INSERT INTO FIT3161_3163_Proj08.daily_weather (date, location,temperature_max,temperature_min,rainfall) VALUES "
     for i in range(len(weather_data['daily']['time']) - 1):
         sql_stmt = sql_stmt + str((weather_data['daily']['time'][i], row['Official Name Local Government Area'],
                                    weather_data['daily']['temperature_2m_max'][i],

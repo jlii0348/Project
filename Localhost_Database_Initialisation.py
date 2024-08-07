@@ -8,7 +8,7 @@ db = mysql.connector.connect(
 
 cursor = db.cursor()
 
-# # cursor.execute("CREATE DATABASE IF NOT EXISTS FIT3161_3163_Proj08")
+# cursor.execute("CREATE DATABASE IF NOT EXISTS FIT3161_3163_Proj08")
 # cursor.execute('''
 # CREATE TABLE IF NOT EXISTS FIT3161_3163_Proj08.daily_weather (
 #     id INT AUTO_INCREMENT PRIMARY KEY, 
@@ -24,4 +24,3 @@ cursor = db.cursor()
 # for i in cursor:
 #     print(i)
 
-cursor.execute("DROP TABLE IF EXISTS FIT3161_3163_Proj08.daily_weather")
