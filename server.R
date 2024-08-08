@@ -2,21 +2,36 @@ if (!require(shiny)) install.packages("shiny", repos = "http://cran.us.r-project
 if (!require(shinyalert)) install.packages("shinyalert", repos = "http://cran.us.r-project.org")
 if (!require(leaflet)) install.packages("leaflet", repos = "http://cran.us.r-project.org")
 if (!require(sf)) install.packages("sf", repos = "http://cran.us.r-project.org")
+if (!require(DBI)) install.packages("DBI", repos = "http://cran.us.r-project.org")
+if (!require(RMySQL)) install.packages("RMySQL", repos = "http://cran.us.r-project.org")
 
+# read geojson
 cities <- st_read("cities_map.geojson")
 
-# Define server logic
+# connect database
+db <- dbConnect(
+  RMySQL::MySQL(),
+  host = "localhost",
+  user = "root",
+  password = "Li13971615433", #enter your password
+  dbname = "fit3161_3163_proj08"
+)
+
+# read weather data from databse 
+weather_data <- dbGetQuery(db, "SELECT location, AVG(temperature_max) as temperature_avg, AVG(rainfall) as rainfall_avg FROM daily_weather GROUP BY location")
+
+#Add geographic information for each city
+weather_data <- merge(weather_data, cities, by.x = "location", by.y = "lga_name")
+
+# server logic
 server <- function(input, output, session) {
   # Show welcome alert
   shinyalert(
     title = "Welcome to Australian Weather Visualisation!",
-    text = "Utilise our interactive tool to investigate the dynamics of Australia's climates.<br>
-    Using datasets from the Australia Bureau of Meteorology.<br>
-    You will be able to compare rainfall and temperature in different Australian cities across multiple years.<br>
-    <br>  Enjoy!", 
+    text = "Utilise our interactive tool to investigate the dynamics of Australia's climates.\nUsing datasets from the Australia Bureau of Meteorology.\nYou will be able to compare rainfall and temperature in different Australian cities across multiple years.\n\nEnjoy!", 
     closeOnEsc = FALSE,
     closeOnClickOutside = TRUE,
-    html = TRUE,
+    html = FALSE,
     showConfirmButton = TRUE,
     confirmButtonText = "Go Explore!",
     confirmButtonCol = "#3085d6",
@@ -41,7 +56,9 @@ server <- function(input, output, session) {
           color = "white", weight = 2,
           bringToFront = TRUE
         ),
-        label = ~lga_name,
+        label = ~paste(lga_name, "\n",
+                       "Avg Max Temp:", round(weather_data$temperature_avg[match(lga_name, weather_data$location)], 1), "°C\n",
+                       "Avg Rainfall:", round(weather_data$rainfall_avg[match(lga_name, weather_data$location)], 1), "mm"),
         labelOptions = labelOptions(
           style = list("color" = "purple"),
           textsize = "12px",
@@ -65,7 +82,7 @@ server <- function(input, output, session) {
       lng <- coords["X"]
       lat <- coords["Y"]
       leafletProxy("map") %>% 
-       clearMarkers() %>%
+        clearMarkers() %>%
         setView(lng = lng, lat = lat, zoom = 10) %>%
         addMarkers(lng = lng, lat = lat, popup = city)
     } else {
@@ -73,5 +90,6 @@ server <- function(input, output, session) {
     }
   })
 }
+
 
 shinyApp(ui = ui, server = server)
