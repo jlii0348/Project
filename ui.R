@@ -40,9 +40,10 @@ ui <- fluidPage(
         padding: 6px 10px; /* Adjust padding for better alignment */
       }
       .toggle-button {
-        margin-left: 10px; /* Adjust margin to separate from search button */
-        margin-top: -15px; /* Align vertically with the search button */
-        padding: 6px 10px; /* Adjust padding for better alignment */
+        position: fixed;
+        margin-top: -15px;
+        padding: 6px 10px;
+        right: 10px;
       }
     "))
   ),
