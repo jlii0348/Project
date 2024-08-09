@@ -28,7 +28,8 @@ server <- function(input, output, session) {
   # Render the leaflet map
   output$map <- renderLeaflet({
     leaflet(cities, options = leafletOptions(
-      dragging = TRUE, zoomControl = TRUE, minZoom = 4, maxZoom = 6
+      dragging = TRUE, zoomControl = TRUE, minZoom = 4, maxZoom = 15, 
+      zoomSnap = 0.5, zoomDelta = 0.5
     )) %>%
       addTiles() %>%
       addPolygons(
@@ -62,11 +63,12 @@ server <- function(input, output, session) {
     
     if (nrow(city_data) > 0) {
       coords <- st_coordinates(city_data)[1, ]
-      lng <- coords["X"]
-      lat <- coords["Y"]
+      lng <- as.numeric(coords["X"])
+      lat <- as.numeric(coords["Y"])
+    
       leafletProxy("map") %>% 
        clearMarkers() %>%
-        setView(lng = lng, lat = lat, zoom = 10) %>%
+        flyTo(lng = lng, lat = lat, zoom = 10) %>%
         addMarkers(lng = lng, lat = lat, popup = city)
     } else {
       shinyalert("City not found", "Please select a valid city from the dropdown.", type = "error")
