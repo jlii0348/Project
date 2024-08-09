@@ -153,22 +153,6 @@ server <- function(input, output, session) {
   })
 }
 
-# Define UI
-ui <- fluidPage(
-  # Application title
-  titlePanel("Australian Weather Visualisation"),
-  
-  sidebarLayout(
-    sidebarPanel(
-      selectizeInput("city", "Choose a city:", choices = NULL, multiple = FALSE),
-      actionButton("search", "Search")
-    ),
-    
-    mainPanel(
-      leafletOutput("map")
-    )
-  )
-)
 
 # Run the application 
 shinyApp(ui = ui, server = server)
