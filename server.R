@@ -2,6 +2,7 @@ if (!require(shiny)) install.packages("shiny", repos = "http://cran.us.r-project
 if (!require(shinyalert)) install.packages("shinyalert", repos = "http://cran.us.r-project.org")
 if (!require(leaflet)) install.packages("leaflet", repos = "http://cran.us.r-project.org")
 if (!require(sf)) install.packages("sf", repos = "http://cran.us.r-project.org")
+if (!require(later)) install.packages("later", repos = "http://cran.us.r-project.org")
 
 cities <- st_read("cities_map.geojson")
 
@@ -24,7 +25,7 @@ server <- function(input, output, session) {
     animation = TRUE,
     size = "m"
   )
-
+  
   # Render the leaflet map
   output$map <- renderLeaflet({
     leaflet(cities, options = leafletOptions(
@@ -65,16 +66,19 @@ server <- function(input, output, session) {
       coords <- st_coordinates(city_data)[1, ]
       lng <- as.numeric(coords["X"])
       lat <- as.numeric(coords["Y"])
-    
-      leafletProxy("map") %>% 
-        clearShapes() %>%  # Clear any existing polygons or shapes
-        flyTo(lng = lng, lat = lat, zoom = 10) %>%
+      
+      # Immediate flyTo the city
+      leafletProxy("map", session = session) %>% 
+        clearPopups() %>%
+        clearGroup("highlighted_city") %>%  # Clear the previous highlight before adding new one
+        flyTo(lng = lng, lat = lat, zoom = 8, 
+              options = list(duration = 1)) %>%
         addPolygons(
           data = city_data,
-          color = "lightblue",  # Highlight color
-          weight = 3,        # Border thickness
+          color = "darkblue",  # Highlight color
+          weight = 2,          # Border thickness
           opacity = 1,
-          fillOpacity = 0.5,  # Fill opacity for the polygon
+          fillOpacity = 0.5,   # Fill opacity for the polygon
           highlightOptions = highlightOptions(
             color = "white", weight = 3,
             bringToFront = TRUE
@@ -84,11 +88,30 @@ server <- function(input, output, session) {
             style = list("color" = "purple"),
             textsize = "12px",
             direction = "auto"
-          )
+          ),
+          group = "highlighted_city"  # Assign to a specific group
         )
+      
+      # Delay the popup display by 1 seconds using later
+      later::later(function() {
+        leafletProxy("map", session = session) %>%
+          addPopups(
+            lng = lng, lat = lat,  # Position at the centroid of the city
+            popup = paste("<strong>", city, "</strong><br>",
+                          "Climate plots will be shown here.",
+                          "<br><br><img src='https://via.placeholder.com/150' alt='Climate Plot Placeholder'/>"),
+            options = popupOptions(closeButton = TRUE)
+          )
+      }, delay = 1)  # 2-second delay
     } else {
       shinyalert("City not found", "Please select a valid city from the dropdown.", type = "error")
     }
+  })
+  
+  # Remove highlight when popup is closed
+  observeEvent(input$map_popup_close, {
+    leafletProxy("map", session = session) %>% 
+      clearGroup("highlighted_city")  # Clear the highlighted city when popup closes
   })
 }
 
