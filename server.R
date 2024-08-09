@@ -48,26 +48,27 @@ server <- function(input, output, session) {
           style = list("color" = "purple"),
           textsize = "12px",
           direction = "auto"
-        )
+        ),
+        layerId = ~lga_name  # Set layerId to use for identifying the clicked polygon
       ) %>%
       setView(lng = 133.7751, lat = -25.2744, zoom = 4) %>%
       setMaxBounds(lng1 = 112.9211, lat1 = -43.6346, lng2 = 153.6397, lat2 = -10.6682)
   })
   
-  # Update city choices for selectizeInput
-  updateSelectizeInput(session, 'city', choices = cities$lga_name, server = TRUE)
+  # Populate the dropdown search bar with city names
+  observe({
+    updateSelectizeInput(session, 'city', choices = cities$lga_name, server = TRUE)
+  })
   
-  # Observe the search button
-  observeEvent(input$search, {
-    city <- input$city
-    city_data <- cities[cities$lga_name == city, ]
+  # Common function to handle centering, highlighting, and popup display
+  handle_city_selection <- function(city_name) {
+    city_data <- cities[cities$lga_name == city_name, ]
     
     if (nrow(city_data) > 0) {
       coords <- st_coordinates(city_data)[1, ]
       lng <- as.numeric(coords["X"])
       lat <- as.numeric(coords["Y"])
       
-      # Immediate flyTo the city
       leafletProxy("map", session = session) %>% 
         clearPopups() %>%
         clearGroup("highlighted_city") %>%  # Clear the previous highlight before adding new one
@@ -92,19 +93,35 @@ server <- function(input, output, session) {
           group = "highlighted_city"  # Assign to a specific group
         )
       
-      # Delay the popup display by 1 seconds using later
+      # Delay the popup display by 1 second using later
       later::later(function() {
         leafletProxy("map", session = session) %>%
           addPopups(
             lng = lng, lat = lat,  # Position at the centroid of the city
-            popup = paste("<strong>", city, "</strong><br>",
+            popup = paste("<strong>", city_name, "</strong><br>",
                           "Climate plots will be shown here.",
                           "<br><br><img src='https://via.placeholder.com/150' alt='Climate Plot Placeholder'/>"),
             options = popupOptions(closeButton = TRUE)
           )
-      }, delay = 1)  # 2-second delay
+      }, delay = 1)  # 1-second delay
     } else {
       shinyalert("City not found", "Please select a valid city from the dropdown.", type = "error")
+    }
+  }
+  
+  # Handle clicking on a polygon
+  observeEvent(input$map_shape_click, {
+    city_name <- input$map_shape_click$id  # Get the ID of the clicked city (which corresponds to lga_name)
+    if (!is.null(city_name) && city_name != "") {
+      handle_city_selection(city_name)
+    }
+  })
+  
+  # Observe the search button
+  observeEvent(input$search, {
+    city_name <- input$city
+    if (!is.null(city_name) && city_name != "") {
+      handle_city_selection(city_name)
     }
   })
   
@@ -114,5 +131,6 @@ server <- function(input, output, session) {
       clearGroup("highlighted_city")  # Clear the highlighted city when popup closes
   })
 }
+
 
 shinyApp(ui = ui, server = server)
