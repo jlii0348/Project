@@ -3,8 +3,26 @@ if (!require(shinyalert)) install.packages("shinyalert", repos = "http://cran.us
 if (!require(leaflet)) install.packages("leaflet", repos = "http://cran.us.r-project.org")
 if (!require(sf)) install.packages("sf", repos = "http://cran.us.r-project.org")
 if (!require(later)) install.packages("later", repos = "http://cran.us.r-project.org")
+if (!require(DBI)) install.packages("DBI", repos = "http://cran.us.r-project.org")
+if (!require(RMySQL)) install.packages("RMySQL", repos = "http://cran.us.r-project.org")
 
+# Read geojson file for city boundaries
 cities <- st_read("cities_map.geojson")
+
+# Connect to the database
+db <- dbConnect(
+  RMySQL::MySQL(),
+  host = "localhost",
+  user = "root",
+  password = "Li13971615433", # Replace with your actual password
+  dbname = "fit3161_3163_proj08"
+)
+
+# Read weather data from the database
+weather_data <- dbGetQuery(db, "SELECT location, AVG(temperature_max) as temperature_avg, AVG(rainfall) as rainfall_avg FROM daily_weather GROUP BY location")
+
+# Add geographic information for each city
+weather_data <- merge(weather_data, cities, by.x = "location", by.y = "lga_name")
 
 # Define server logic
 server <- function(input, output, session) {
@@ -43,7 +61,9 @@ server <- function(input, output, session) {
           color = "white", weight = 2,
           bringToFront = TRUE
         ),
-        label = ~lga_name,
+        label = ~paste(lga_name, "<br>",
+                       "Avg Max Temp:", round(weather_data$temperature_avg[match(lga_name, weather_data$location)], 1), "°C<br>",
+                       "Avg Rainfall:", round(weather_data$rainfall_avg[match(lga_name, weather_data$location)], 1), "mm"),
         labelOptions = labelOptions(
           style = list("color" = "purple"),
           textsize = "12px",
@@ -99,7 +119,8 @@ server <- function(input, output, session) {
           addPopups(
             lng = lng, lat = lat,  # Position at the centroid of the city
             popup = paste("<strong>", city_name, "</strong><br>",
-                          "Climate plots will be shown here.",
+                          "Avg Max Temp:", round(weather_data$temperature_avg[match(city_name, weather_data$location)], 1), "°C<br>",
+                          "Avg Rainfall:", round(weather_data$rainfall_avg[match(city_name, weather_data$location)], 1), "mm",
                           "<br><br><img src='https://via.placeholder.com/150' alt='Climate Plot Placeholder'/>"),
             options = popupOptions(closeButton = TRUE)
           )
@@ -132,5 +153,26 @@ server <- function(input, output, session) {
   })
 }
 
+# Define UI
+ui <- fluidPage(
+  # Application title
+  titlePanel("Australian Weather Visualisation"),
+  
+  sidebarLayout(
+    sidebarPanel(
+      selectizeInput("city", "Choose a city:", choices = NULL, multiple = FALSE),
+      actionButton("search", "Search")
+    ),
+    
+    mainPanel(
+      leafletOutput("map")
+    )
+  )
+)
 
+# Run the application 
 shinyApp(ui = ui, server = server)
+
+
+
+
