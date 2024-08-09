@@ -67,9 +67,25 @@ server <- function(input, output, session) {
       lat <- as.numeric(coords["Y"])
     
       leafletProxy("map") %>% 
-       clearMarkers() %>%
+        clearShapes() %>%  # Clear any existing polygons or shapes
         flyTo(lng = lng, lat = lat, zoom = 10) %>%
-        addMarkers(lng = lng, lat = lat, popup = city)
+        addPolygons(
+          data = city_data,
+          color = "lightblue",  # Highlight color
+          weight = 3,        # Border thickness
+          opacity = 1,
+          fillOpacity = 0.5,  # Fill opacity for the polygon
+          highlightOptions = highlightOptions(
+            color = "white", weight = 3,
+            bringToFront = TRUE
+          ),
+          label = ~lga_name,
+          labelOptions = labelOptions(
+            style = list("color" = "purple"),
+            textsize = "12px",
+            direction = "auto"
+          )
+        )
     } else {
       shinyalert("City not found", "Please select a valid city from the dropdown.", type = "error")
     }
