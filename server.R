@@ -1,6 +1,8 @@
+# Load necessary libraries
 if (!require(shiny)) install.packages("shiny", repos = "http://cran.us.r-project.org")
 if (!require(shinyalert)) install.packages("shinyalert", repos = "http://cran.us.r-project.org")
 if (!require(leaflet)) install.packages("leaflet", repos = "http://cran.us.r-project.org")
+if (!require(leaflet.extras)) install.packages("leaflet.extras", repos = "http://cran.us.r-project.org")
 if (!require(sf)) install.packages("sf", repos = "http://cran.us.r-project.org")
 if (!require(later)) install.packages("later", repos = "http://cran.us.r-project.org")
 if (!require(DBI)) install.packages("DBI", repos = "http://cran.us.r-project.org")
@@ -23,6 +25,12 @@ weather_data <- dbGetQuery(db, "SELECT location, AVG(temperature_max) as tempera
 
 # Add geographic information for each city
 weather_data <- merge(weather_data, cities, by.x = "location", by.y = "lga_name")
+
+# Extract centroids for each city
+weather_data$centroid <- st_centroid(weather_data$geometry)
+
+# Get coordinates of centroids
+coords <- st_coordinates(weather_data$centroid)
 
 # Define server logic
 server <- function(input, output, session) {
@@ -151,24 +159,33 @@ server <- function(input, output, session) {
     leafletProxy("map", session = session) %>% 
       clearGroup("highlighted_city")  # Clear the highlighted city when popup closes
   })
-}
-
-# Define UI
-ui <- fluidPage(
-  # Application title
-  titlePanel("Australian Weather Visualisation"),
   
-  sidebarLayout(
-    sidebarPanel(
-      selectizeInput("city", "Choose a city:", choices = NULL, multiple = FALSE),
-      actionButton("search", "Search")
-    ),
-    
-    mainPanel(
-      leafletOutput("map")
-    )
-  )
-)
+  # Toggle heatmap state
+  heatmap_state <- reactiveVal(FALSE)  # State to track if heatmap is active
+  
+  # Toggle heatmap on button click
+  observeEvent(input$toggle_heatmap, {
+    if (heatmap_state()) {
+      # If heatmap is active, remove it
+      leafletProxy("map", session) %>%
+        clearGroup("heatmap")  # Clear existing heatmap group
+      heatmap_state(FALSE)  # Update state
+    } else {
+      # Add heatmap if not active
+      leafletProxy("map", session) %>%
+        addHeatmap(
+          lng = coords[, 1],
+          lat = coords[, 2],
+          intensity = weather_data$temperature_avg,
+          radius = 15,
+          blur = 20,
+          max = max(weather_data$temperature_avg, na.rm = TRUE),
+          group = "heatmap"  # Assign heatmap to a group
+        )
+      heatmap_state(TRUE)  # Update state
+    }
+  })
+}
 
 # Run the application 
 shinyApp(ui = ui, server = server)
