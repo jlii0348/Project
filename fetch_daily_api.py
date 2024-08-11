@@ -15,9 +15,10 @@ db = mysql.connector.connect(
 )
 cursor = db.cursor()
 
+start_date = (datetime.today() - timedelta(2)).strftime('%Y-%m-%d') # after 2 days rain data is available. Can reduce to 1 day for just temperature and no rain
 def fetch_daily_data(latitude, longitude):
 
-    url = f"https://archive-api.open-meteo.com/v1/archive?latitude={latitude}&longitude={longitude}&daily=temperature_2m_max,temperature_2m_min,rain_sum"
+    url = f"https://archive-api.open-meteo.com/v1/archive?latitude={latitude}&longitude={longitude}&daily=temperature_2m_max,temperature_2m_min,rain_sum&timezone=auto&start_date={start_date}&end_date={start_date}"
 
     response = requests.get(url)
     if response.status_code == 200:
@@ -35,11 +36,8 @@ dfLocations[['Latitude', 'Longitude']] = dfLocations['Geo Point'].str.split(', '
 dfLocations['Latitude'] = dfLocations['Latitude'].astype(float)
 dfLocations['Longitude'] = dfLocations['Longitude'].astype(float)
 
-dfLocations = dfLocations.sample(n=500, random_state=42).reset_index()
 
 
-start_time = datetime.now().time()
-print(start_time)
 i = 0
 print(i, '%')
 for index, row in dfLocations.iterrows():
@@ -54,7 +52,7 @@ for index, row in dfLocations.iterrows():
     if int(index*100/len(dfLocations)) != i:
         i = int(index*100/len(dfLocations))
         print(i, '%')
-db.commit()
+#db.commit()
 end_time = datetime.now().time()
 print(end_time)
 print(start_time, end_time)

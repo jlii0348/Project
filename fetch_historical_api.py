@@ -24,9 +24,9 @@ cursor = db.cursor()
 
 def fetch_historical_data(latitude, longitude,start_date=None, end_date=None):
     if start_date is None:
-        start_date = (datetime.today()- timedelta(1)).strftime('%Y-%m-%d')
+        start_date = (datetime.today() - timedelta(1)).strftime('%Y-%m-%d')
     if end_date is None:
-        end_date = (datetime.today()- timedelta(1)).strftime('%Y-%m-%d')
+        end_date = (datetime.today() - timedelta(1)).strftime('%Y-%m-%d')
 
 
     url = f"https://archive-api.open-meteo.com/v1/archive?latitude={latitude}&longitude={longitude}&daily=temperature_2m_max,temperature_2m_min,rain_sum&timezone=auto&start_date={start_date}&end_date={end_date}"
@@ -55,7 +55,6 @@ dfLocations['Longitude'] = dfLocations['Longitude'].astype(float)
 
 
 # During localhost testing for using a sample size to reduce runtime
-dfLocations = dfLocations.sample(n=500, random_state=42).reset_index()
 
 
 #DATABASE INSERTION
