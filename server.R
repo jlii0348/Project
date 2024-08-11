@@ -16,8 +16,8 @@ db <- dbConnect(
   RMySQL::MySQL(),
   host = "localhost",
   user = "root",
-  password = "Li13971615433", # replace with Ur passwords
-  dbname = "fit3161_3163_proj08"
+  password = "FIT3161_3163_Proj08", # replace with Ur passwords
+  dbname = "FIT3161_3163_Proj08"
 )
 
 # Read daily weather data
@@ -40,11 +40,6 @@ weather_data_monthly <- dbGetQuery(db, "
 # Merge weather data and geographic data for cities
 weather_data <- merge(weather_data, cities, by.x = "location", by.y = "lga_name")
 
-# define UI
-ui <- fluidPage(
-  leafletOutput("map"),
-  useShinyalert()
-)
 
 # Defining Server Logic
 server <- function(input, output, session) {
@@ -192,8 +187,6 @@ server <- function(input, output, session) {
   })
 }
 
-# launch an application
-shinyApp(ui = ui, server = server)
 
 
 
