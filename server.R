@@ -64,7 +64,7 @@ server <- function(input, output, session) {
   # Rendering of the Leaflet map
   output$map <- renderLeaflet({
     leaflet(cities, options = leafletOptions(
-      dragging = TRUE, zoomControl = TRUE, minZoom = 4, maxZoom = 15, 
+      dragging = TRUE, zoomControl = TRUE, minZoom = 4.5, maxZoom = 15, 
       zoomSnap = 0.5, zoomDelta = 0.5
     )) %>%
       addTiles() %>%
@@ -88,7 +88,7 @@ server <- function(input, output, session) {
         ),
         layerId = ~lga_name  # Recognize clicked polygons using layer IDsRecognize clicked polygons using layer IDs
       ) %>%
-      setView(lng = 133.7751, lat = -25.2744, zoom = 4) %>%
+      setView(lng = 133.7751, lat = -25.2744, zoom = 4.5) %>%
       setMaxBounds(lng1 = 112.9211, lat1 = -43.6346, lng2 = 153.6397, lat2 = -10.6682)
   })
   
@@ -97,37 +97,6 @@ server <- function(input, output, session) {
     city_name <- input$map_shape_click$id  # Get the ID of the city where you clicked
     if (!is.null(city_name) && city_name != "") {
       handle_city_selection(city_name)
-      
-      # Plotting line graphs and displaying them in conjunction with information
-      city_data <- weather_data_monthly[weather_data_monthly$location == city_name, ]
-      
-      # Save the line graph as a temporary file
-      temp_plot_file <- tempfile(fileext = ".png")
-      png(temp_plot_file, width = 400, height = 300)
-      plot(city_data$month, city_data$temperature_avg, type = "b", 
-           xlab = "Month", ylab = "Average Max Temperature (°C)", 
-           main = paste("Average Max Temperature for", city_name),
-           xaxt = "n")
-      axis(1, at = 1:7, labels = c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul"))
-      dev.off()
-      
-      # Return to HTML, combining line graphs and city information
-      popup_content <- paste0(
-        "<strong>", city_name, "</strong><br>",
-        "Avg Max Temp: ", round(weather_data$temperature_avg[match(city_name, weather_data$location)], 1), "°C<br>",
-        "Avg Rainfall: ", round(weather_data$rainfall_avg[match(city_name, weather_data$location)], 1), "mm<br>",
-        "<br><img src='data:image/png;base64,", base64encode(temp_plot_file), "' alt='Temperature Plot'/>"
-      )
-      
-      # Display popup boxes with line graphs and information
-      leafletProxy("map", session = session) %>%
-        clearPopups() %>%
-        addPopups(
-          lng = input$map_shape_click$lng, 
-          lat = input$map_shape_click$lat,
-          popup = popup_content,
-          options = popupOptions(closeButton = TRUE)
-        )
     }
   })
   
@@ -167,6 +136,39 @@ server <- function(input, output, session) {
           ),
           group = "highlighted_city"  # Assignment to specific groups
         )
+      # Plotting line graphs and displaying them in conjunction with information
+      city_data <- weather_data_monthly[weather_data_monthly$location == city_name, ]
+      
+      # Save the line graph as a temporary file
+      temp_plot_file <- tempfile(fileext = ".png")
+      png(temp_plot_file, width = 400, height = 300)
+      plot(city_data$month, city_data$temperature_avg, type = "b", 
+           xlab = "Month", ylab = "Average Max Temperature (°C)", 
+           main = paste("Average Max Temperature for", city_name),
+           xaxt = "n")
+      axis(1, at = 1:7, labels = c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul"))
+      dev.off()
+      
+      # Return to HTML, combining line graphs and city information
+      popup_content <- paste0(
+        "<strong>", city_name, "</strong><br>",
+        "Avg Max Temp: ", round(weather_data$temperature_avg[match(city_name, weather_data$location)], 1), "°C<br>",
+        "Avg Rainfall: ", round(weather_data$rainfall_avg[match(city_name, weather_data$location)], 1), "mm<br>",
+        "<br><img src='data:image/png;base64,", base64encode(temp_plot_file), "' alt='Temperature Plot'/>"
+      )
+      
+      # Display popup boxes with line graphs and information 
+      # after 1 second of selecting city (for smoothness)
+      later::later(function() {
+        leafletProxy("map", session = session) %>%
+          clearPopups() %>%
+          addPopups(
+            lng = lng, 
+            lat = lat,
+            popup = popup_content,
+            options = popupOptions(closeButton = TRUE)
+          )
+      }, delay = 1)  # 1-second delay
     } else {
       shinyalert("City not found", "Please select a valid city from the dropdown.", type = "error")
     }
