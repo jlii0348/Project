@@ -27,10 +27,6 @@ def fetch_daily_data(latitude, longitude):
         return f"Error: {response.status_code}"
 
 
-
-weather_data = fetch_daily_data(-36.01193158762528, 148.786320441595)
-print(weather_data['daily'])
-
 dfLocations = pd.read_csv('georef-australia-local-government-area@public.csv', sep = ';')
 dfLocations[['Latitude', 'Longitude']] = dfLocations['Geo Point'].str.split(', ', expand=True)
 dfLocations['Latitude'] = dfLocations['Latitude'].astype(float)
@@ -38,6 +34,7 @@ dfLocations['Longitude'] = dfLocations['Longitude'].astype(float)
 
 
 
+start_time = datetime.now().time()
 i = 0
 print(i, '%')
 for index, row in dfLocations.iterrows():

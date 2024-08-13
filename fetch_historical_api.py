@@ -65,7 +65,7 @@ i = 0
 print(i, '%')
 for index, row in dfLocations.iterrows():
 
-    weather_data = fetch_historical_data(row['Latitude'], row['Longitude'],"2024-01-01","2024-07-30" )
+    weather_data = fetch_historical_data(row['Latitude'], row['Longitude'],"2024-01-01","2024-08-11" )
     sql_stmt = "INSERT INTO daily_weather (date, location,temperature_max,temperature_min,rainfall) VALUES "
     for i in range(len(weather_data['daily']['time']) - 1):
         sql_stmt = sql_stmt + str((weather_data['daily']['time'][i], row['Official Name Local Government Area'],
