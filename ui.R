@@ -80,6 +80,16 @@ ui <- fluidPage(
         border-radius: 5px;
         display: none;
       }
+      #close-window {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        background-color: transparent;
+        border: none;
+        font-size: 16px;
+        color: #999;
+        cursor: pointer;
+      }
     "))
   ),
   
@@ -111,6 +121,7 @@ ui <- fluidPage(
   # Mini window for displaying city information
   absolutePanel(id = "mini-window", top = 100, right = 50,
                 h4("City Information"),
+                actionButton("close-window", "x", class = "btn-close"),
                 htmlOutput("city_info"),
                 plotOutput("city_plot")
   )

@@ -180,9 +180,12 @@ server <- function(input, output, session) {
     }
   })
   
-  # Remove highlighting when popup window is closed
-  observeEvent(input$map_popup_close, {
+  # Handle close button click
+  observeEvent(input$`close-window`, {
+    shinyjs::hide("mini-window")
+    
+    # Clear the highlighted city on the map
     leafletProxy("map", session = session) %>% 
-      clearGroup("highlighted_city")  # Clear highlighting when popup closes
+      clearGroup("highlighted_city")
   })
 }
