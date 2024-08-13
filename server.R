@@ -85,7 +85,7 @@ server <- function(input, output, session) {
           textsize = "12px",
           direction = "auto"
         ),
-        layerId = ~lga_name  # Recognize clicked polygons using layer IDsRecognize clicked polygons using layer IDs
+        layerId = ~lga_name  # Recognize clicked polygons using layer IDs
       ) %>%
       setView(lng = 133.7751, lat = -25.2744, zoom = 4.5) %>%
       setMaxBounds(lng1 = 112.9211, lat1 = -43.6346, lng2 = 153.6397, lat2 = -10.6682)
@@ -148,26 +148,25 @@ server <- function(input, output, session) {
       axis(1, at = 1:7, labels = c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul"))
       dev.off()
       
-      # Return to HTML, combining line graphs and city information
-      popup_content <- paste0(
-        "<strong>", city_name, "</strong><br>",
-        "Avg Max Temp: ", round(weather_data$temperature_avg[match(city_name, weather_data$location)], 1), "°C<br>",
-        "Avg Rainfall: ", round(weather_data$rainfall_avg[match(city_name, weather_data$location)], 1), "mm<br>",
-        "<br><img src='data:image/png;base64,", base64encode(temp_plot_file), "' alt='Temperature Plot'/>"
-      )
+      # Update the mini window content
+      output$city_info <- renderUI({
+        HTML(paste0(
+          "<strong>", city_name, "</strong><br>",
+          "Avg Max Temp: ", round(weather_data$temperature_avg[match(city_name, weather_data$location)], 1), "°C<br>",
+          "Avg Rainfall: ", round(weather_data$rainfall_avg[match(city_name, weather_data$location)], 1), "mm<br>"
+        ))
+      })
       
-      # Display popup boxes with line graphs and information 
-      # after 1 second of selecting city (for smoothness)
-      later::later(function() {
-        leafletProxy("map", session = session) %>%
-          clearPopups() %>%
-          addPopups(
-            lng = lng, 
-            lat = lat,
-            popup = popup_content,
-            options = popupOptions(closeButton = TRUE)
-          )
-      }, delay = 1)  # 1-second delay
+      output$city_plot <- renderPlot({
+        plot(city_data$month, city_data$temperature_avg, type = "b", 
+             xlab = "Month", ylab = "Average Max Temperature (°C)", 
+             main = paste("Average Max Temperature for", city_name),
+             xaxt = "n")
+        axis(1, at = 1:7, labels = c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul"))
+      })
+      
+      # Show the mini window
+      shinyjs::show("mini-window")
     } else {
       shinyalert("City not found", "Please select a valid city from the dropdown.", type = "error")
     }
