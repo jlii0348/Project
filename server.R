@@ -7,7 +7,6 @@ if (!require(DBI)) install.packages("DBI", repos = "http://cran.us.r-project.org
 if (!require(RMySQL)) install.packages("RMySQL", repos = "http://cran.us.r-project.org")
 if (!require(base64enc)) install.packages("base64enc", repos = "http://cran.us.r-project.org")
 
-source("plot.R")
 # read GeoJSON file 
 cities <- st_read("cities_map.geojson")
 
@@ -22,15 +21,16 @@ db <- dbConnect(
 
 # Read daily weather data
 weather_data <- dbGetQuery(db, "
-  SELECT location, AVG(temperature_max) as temperaturemax_avg, 
-  AVG(temperature_min) as temperaturemin_avg, AVG(rainfall) as rainfall_avg 
+  SELECT location, AVG(temperature_max) as temperature_avg, AVG(rainfall) as rainfall_avg 
   FROM daily_weather 
   GROUP BY location
 ")
 
+# Get weather data for January-July
 weather_data_monthly <- dbGetQuery(db, "
-  SELECT location, MONTH(date) as month, AVG(temperature_max) as temperaturemax_avg, 
-  AVG(temperature_min) as temperaturemin_avg, AVG(rainfall) as rainfall_avg
+  SELECT location, 
+         MONTH(date) as month, 
+         AVG(temperature_max) as temperature_avg 
   FROM daily_weather 
   WHERE MONTH(date) BETWEEN 1 AND 7
   GROUP BY location, month
@@ -77,19 +77,17 @@ server <- function(input, output, session) {
           color = "white", weight = 2,
           bringToFront = TRUE
         ),
-        label = ~paste( lga_name, 
-        "<br> Avg Max Temp: ", round(weather_data$temperaturemax_avg[match(lga_name, weather_data$location)], 1), 
-        "°C <br> Avg Min Temp:", round(weather_data$temperaturemin_avg[match(lga_name, weather_data$location)], 1),
-        "°C <br> Avg Rainfall: ", round(weather_data$rainfall_avg[match(lga_name, weather_data$location)], 1), "mm"
-        ),
-         labelOptions = labelOptions(
+        label = ~paste(lga_name, "<br>",
+                       "Avg Max Temp:", round(weather_data$temperature_avg[match(lga_name, weather_data$location)], 1), "°C<br>",
+                       "Avg Rainfall:", round(weather_data$rainfall_avg[match(lga_name, weather_data$location)], 1), "mm"),
+        labelOptions = labelOptions(
           style = list("color" = "purple"),
           textsize = "12px",
           direction = "auto"
         ),
         layerId = ~lga_name  # Recognize clicked polygons using layer IDsRecognize clicked polygons using layer IDs
       ) %>%
-      setView(lng = 133.7751, lat = -25.2744, zoom = 4) %>%
+      setView(lng = 133.7751, lat = -25.2744, zoom = 4.5) %>%
       setMaxBounds(lng1 = 112.9211, lat1 = -43.6346, lng2 = 153.6397, lat2 = -10.6682)
   })
   
@@ -144,15 +142,22 @@ server <- function(input, output, session) {
       # Plotting line graphs and displaying them in conjunction with information
       city_data <- weather_data_monthly[weather_data_monthly$location == city_name, ]
       
-      temp_plot_file <- generate_line_plot(city_data, city_name)
+      # Save the line graph as a temporary file
+      temp_plot_file <- tempfile(fileext = ".png")
+      png(temp_plot_file, width = 400, height = 300)
+      plot(city_data$month, city_data$temperature_avg, type = "b", 
+           xlab = "Month", ylab = "Average Max Temperature (°C)", 
+           main = paste("Average Max Temperature for", city_name),
+           xaxt = "n")
+      axis(1, at = 1:7, labels = c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul"))
+      dev.off()
       
       # Return to HTML, combining line graphs and city information
       popup_content <- paste0(
         "<strong>", city_name, "</strong><br>",
-        "Avg Max Temp: ", round(weather_data$temperaturemax_avg[match(city_name, weather_data$location)], 1), "°C<br>",
-        "Avg Min Temp: ", round(weather_data$temperaturemin_avg[match(city_name, weather_data$location)], 1), "°C<br>",
-        "Avg Rainfall: ", round(weather_data$rainfall_avg[match(city_name, weather_data$location)], 1), "mm <br>",
-        "<br> <img src='data:image/png;base64,", base64encode(temp_plot_file), "' alt='Temperature Plot'/>"
+        "Avg Max Temp: ", round(weather_data$temperature_avg[match(city_name, weather_data$location)], 1), "°C<br>",
+        "Avg Rainfall: ", round(weather_data$rainfall_avg[match(city_name, weather_data$location)], 1), "mm<br>",
+        "<br><img src='data:image/png;base64,", base64encode(temp_plot_file), "' alt='Temperature Plot'/>"
       )
       
       # Display popup boxes with line graphs and information 
@@ -186,8 +191,3 @@ server <- function(input, output, session) {
       clearGroup("highlighted_city")  # Clear highlighting when popup closes
   })
 }
-
-
-
-
-
