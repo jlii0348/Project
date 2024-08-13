@@ -1,6 +1,9 @@
-if(!require(shiny)) install.packages("shiny", repos = "http://cran.us.r-project.org")
-if(!require(leaflet)) install.packages("leaflet", repos = "http://cran.us.r-project.org")
 
+# Load necessary libraries
+if (!require(shiny)) install.packages("shiny", repos = "http://cran.us.r-project.org")
+if (!require(leaflet)) install.packages("leaflet", repos = "http://cran.us.r-project.org")
+
+# Define UI for application
 ui <- fluidPage(
   tags$head(
     tags$style(HTML("
@@ -39,15 +42,56 @@ ui <- fluidPage(
         margin-top: -15px; /* Move button closer to the input field */
         padding: 6px 10px; /* Adjust padding for better alignment */
       }
+
+      .heatmap-container {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        margin-right: 20px; /* Adjust this value as needed */
+      }
+      .heatmap-container .form-control {
+        width: 20px; /* Adjust width to fit content */
+        margin-bottom: 0px; /* Add spacing between elements */
+      }
+      .heatmap-container .btn {
+        padding: 6px 10px; /* Adjust padding for better alignment */
+        margin-top: -10px; /* Move button upwards */
+      }
+      .date-input-container {
+        display: flex;
+        width: 200px;
+        gap: 10px; /* Space between month and year select inputs */
+        margin-bottom: 0px; /* Add spacing between elements */
+        margin-top : -10px;
+      }
+      .date-input-container .form-control {
+        width: 100px; /* Adjust width to fit content */
+      }
     "))
   ),
 
   leafletOutput("map", width = "100%", height = "100%"),
 
+  # Search box in the top left
   absolutePanel(top = 10, left = 10, draggable = TRUE,
     div(class = "search-container",
       selectizeInput("city", NULL, choices = NULL, options = list(placeholder = 'Search for cities...')),
-      actionButton("search", label = NULL, icon = icon("search"))   )
+      actionButton("search", label = NULL, icon = icon("search"))
+    )
+  ),
+
+  # Heatmap controls in the top right
+  absolutePanel(top = 10, right = 10, draggable = TRUE,
+    div(class = "heatmap-container",
+      selectInput("heatmap_datatype", NULL ,
+                  choices = c("Avg Temperature Max", "Avg Temperature Min", "Avg Rainfall")),
+      div(class = "date-input-container",
+        selectInput("heatmap_month", NULL,
+                    choices = month.name, selected = month.name[1]),
+        selectInput("heatmap_year", NULL,
+                    choices = as.character(2020:2025), selected = format(Sys.Date(), "%Y"))
+      ),
+      actionButton("heatmap_show", "Show Heatmap", class = "heatmap-show")
+    )
   )
 )
-
