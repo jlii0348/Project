@@ -109,11 +109,7 @@ server <- function(input, output, session) {
     city_data <- cities[cities$lga_name == city_name, ]
     
     if (nrow(city_data) > 0) {
-      # Calculate the centroid of the selected city polygon
-      city_centroid <- st_centroid(city_data)
-      
-      # Extract the coordinates of the centroid
-      coords <- st_coordinates(city_centroid)[1, ]
+      coords <- st_coordinates(city_data)[1, ]
       lng <- as.numeric(coords["X"])
       lat <- as.numeric(coords["Y"])
       
