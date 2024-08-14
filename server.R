@@ -2,7 +2,6 @@ if (!require(shiny)) install.packages("shiny", repos = "http://cran.us.r-project
 if (!require(shinyalert)) install.packages("shinyalert", repos = "http://cran.us.r-project.org")
 if (!require(leaflet)) install.packages("leaflet", repos = "http://cran.us.r-project.org")
 if (!require(sf)) install.packages("sf", repos = "http://cran.us.r-project.org")
-if (!require(later)) install.packages("later", repos = "http://cran.us.r-project.org")
 if (!require(DBI)) install.packages("DBI", repos = "http://cran.us.r-project.org")
 if (!require(RMySQL)) install.packages("RMySQL", repos = "http://cran.us.r-project.org")
 if (!require(base64enc)) install.packages("base64enc", repos = "http://cran.us.r-project.org")
@@ -41,7 +40,11 @@ weather_data <- merge(weather_data, cities, by.x = "location", by.y = "lga_name"
 
 
 # Defining Server Logic
+# Defining Server Logic
 server <- function(input, output, session) {
+  # Reactive value to store the selected city
+  selected_city <- reactiveVal(NULL)
+  
   # Show welcome popup
   shinyalert(
     title = "Welcome to Australian Weather Visualisation!",
@@ -59,7 +62,7 @@ server <- function(input, output, session) {
     animation = TRUE,
     size = "m"
   )
-
+  
   # Rendering of the Leaflet map
   output$map <- renderLeaflet({
     leaflet(cities, options = leafletOptions(
@@ -92,49 +95,49 @@ server <- function(input, output, session) {
       setView(lng = 133.7751, lat = -25.2744, zoom = 4.5) %>%
       setMaxBounds(lng1 = 112.9211, lat1 = -43.6346, lng2 = 153.6397, lat2 = -10.6682)
   })
-
+  
   # Handling area click events on the map
   observeEvent(input$map_shape_click, {
     city_name <- input$map_shape_click$id # Get the ID of the city where you clicked
     if (!is.null(city_name) && city_name != "") {
+      selected_city(city_name)  # Store the selected city in the reactive variable
       handle_city_selection(city_name)
     }
   })
-
+  
   # Fill the drop-down search box with the name of the city
   observe({
     updateSelectizeInput(session, "city", choices = cities$lga_name, server = TRUE)
   })
-
+  
   # Observe the search button
   observeEvent(input$search, {
     city_name <- input$city
     if (!is.null(city_name) && city_name != "") {
+      selected_city(city_name)  # Store the selected city in the reactive variable
       handle_city_selection(city_name)
     }
   })
-
-  # Define functions to handle city selection
+  
+  # Function to handle city selection
   handle_city_selection <- function(city_name) {
     city_data <- cities[cities$lga_name == city_name, ]
-
+    
     if (nrow(city_data) > 0) {
       coords <- st_coordinates(city_data)[1, ]
       lng <- as.numeric(coords["X"])
       lat <- as.numeric(coords["Y"])
-
-      leafletProxy("map", session = session) %>%
-        clearGroup("highlighted_city") %>% # Clear previous highlighting
-        flyTo(
-          lng = lng, lat = lat, zoom = 8,
-          options = list(duration = 1)
-        ) %>%
+      
+      leafletProxy("map", session = session) %>% 
+        clearGroup("highlighted_city") %>%  # Clear previous highlighting
+        flyTo(lng = lng, lat = lat, zoom = 8, 
+              options = list(duration = 1)) %>%
         addPolygons(
           data = city_data,
-          color = "darkblue", # high brightness color
-          weight = 2, # Bezel Thickness
+          color = "darkblue",  # high brightness color
+          weight = 2,          # Bezel Thickness
           opacity = 1,
-          fillOpacity = 0.5, # Polygon fill opacity
+          fillOpacity = 0.5,   # Polygon fill opacity
           highlightOptions = highlightOptions(
             color = "white", weight = 3,
             bringToFront = TRUE
@@ -145,9 +148,9 @@ server <- function(input, output, session) {
             textsize = "12px",
             direction = "auto"
           ),
-          group = "highlighted_city" # Assignment to specific groups
+          group = "highlighted_city"  # Assignment to specific groups
         )
-
+      
       # Update the mini window content
       output$city_info <- renderUI({
         HTML(paste0(
@@ -156,11 +159,11 @@ server <- function(input, output, session) {
           "Avg Rainfall: ", round(weather_data$rainfall_avg[match(city_name, weather_data$location)], 1), "mm<br>"
         ))
       })
-
-      # Create the interactive plot with plotly
+      
+      # Create the interactive plot with plotly for the selected city
       output$city_plot <- renderPlotly({
         city_data_monthly <- weather_data_monthly[weather_data_monthly$location == city_name, ]
-
+        
         plot_ly(
           data = city_data_monthly,
           x = ~month,
@@ -176,10 +179,10 @@ server <- function(input, output, session) {
             yaxis = list(title = "Average Max Temperature (°C)")
           )
       })
-
+      
       # Show the mini window
       shinyjs::show("mini-window")
-
+      
       # Dynamically generate the UI for adding additional cities to compare
       output$comparison_ui <- renderUI({
         tagList(
@@ -189,52 +192,50 @@ server <- function(input, output, session) {
       })
     }
   }
-
+  
   # Handle the comparison between the selected city and other cities
   observeEvent(input$compare, {
-    city_name <- input$city
+    city_name <- selected_city()  # Get the selected city from the reactive variable
     compare_cities <- input$city_compare
-
+    
     if (!is.null(city_name) && city_name != "") {
       handle_city_comparison(city_name, compare_cities)
     }
   })
-
-  # Function to handle city comparison
+  
   handle_city_comparison <- function(city_name, compare_cities) {
     all_cities <- c(city_name, compare_cities)
-
-    plot_data <- list()
+    
+    # Initialize a fresh plotly object
+    plot <- plot_ly()
+    
+    # Add traces for each city in the comparison
     for (city in all_cities) {
       city_data <- weather_data_monthly[weather_data_monthly$location == city, ]
-      plot_data[[city]] <- list(
-        x = city_data$month,
-        y = city_data$temperature_avg,
-        name = city
-      )
-    }
-
-    output$city_plot <- renderPlotly({
-      plot <- plot_ly()
-      for (city in all_cities) {
+      
+      if (nrow(city_data) > 0) {
         plot <- plot %>%
           add_trace(
-            x = plot_data[[city]]$x,
-            y = plot_data[[city]]$y,
+            x = city_data$month,
+            y = city_data$temperature_avg,
             type = "scatter",
             mode = "lines+markers",
-            name = plot_data[[city]]$name
+            name = city
           )
       }
+    }
+    
+    # Render the plot
+    output$city_plot <- renderPlotly({
       plot %>%
         layout(
-          title = paste("Comparison of Average Max Temperature"),
+          title = "Comparison of Average Max Temperature",
           xaxis = list(title = "Month", tickvals = 1:7, ticktext = c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul")),
           yaxis = list(title = "Average Max Temperature (°C)")
         )
     })
   }
-
+  
   # Handle close button click
   observeEvent(input$`close-window`, {
     shinyjs::hide("mini-window")
