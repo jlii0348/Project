@@ -38,8 +38,6 @@ weather_data_monthly <- dbGetQuery(db, "
 # Merge weather data and geographic data for cities
 weather_data <- merge(weather_data, cities, by.x = "location", by.y = "lga_name")
 
-
-# Defining Server Logic
 # Defining Server Logic
 server <- function(input, output, session) {
   # Reactive value to store the selected city
