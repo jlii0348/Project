@@ -1,10 +1,11 @@
-
-# Load necessary libraries
 if (!require(shiny)) install.packages("shiny", repos = "http://cran.us.r-project.org")
 if (!require(leaflet)) install.packages("leaflet", repos = "http://cran.us.r-project.org")
+if (!require(shinyjs)) install.packages("shinyjs", repos = "http://cran.us.r-project.org")
+if (!require(plotly)) install.packages("plotly", repos = "http://cran.us.r-project.org")
 
 # Define UI for application
 ui <- fluidPage(
+  useShinyjs(), # Initialize shinyjs
   tags$head(
     tags$style(HTML("
       html, body {
@@ -67,31 +68,76 @@ ui <- fluidPage(
       .date-input-container .form-control {
         width: 100px; /* Adjust width to fit content */
       }
+
+      #mini-window {
+        position: absolute;
+        top: 150%;
+        left: 50%;
+        transform: translate(-50%, -5%);
+        width: 500px;
+        background-color: white;
+        padding: 10px;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        z-index: 1001;
+        border-radius: 5px;
+        display: none;
+        overflow: auto;
+        transition: width 0.5s ease;
+      }
+      #close-window {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        background-color: transparent;
+        border: none;
+        font-size: 16px;
+        color: #999;
+        cursor: pointer;
+      }
     "))
   ),
-
   leafletOutput("map", width = "100%", height = "100%"),
 
   # Search box in the top left
-  absolutePanel(top = 10, left = 10, draggable = TRUE,
-    div(class = "search-container",
-      selectizeInput("city", NULL, choices = NULL, options = list(placeholder = 'Search for cities...')),
+  absolutePanel(
+    top = 10, left = 10, draggable = TRUE,
+    div(
+      class = "search-container",
+      selectizeInput("city", NULL, choices = NULL, options = list(placeholder = "Search for cities...")),
       actionButton("search", label = NULL, icon = icon("search"))
     )
   ),
 
   # Heatmap controls in the top right
-  absolutePanel(top = 10, right = 10, draggable = TRUE,
-    div(class = "heatmap-container",
-      selectInput("heatmap_datatype", NULL ,
-                  choices = c("Avg Temperature Max", "Avg Temperature Min", "Avg Rainfall")),
-      div(class = "date-input-container",
+  absolutePanel(
+    top = 10, right = 10, draggable = TRUE,
+    div(
+      class = "heatmap-container",
+      selectInput("heatmap_datatype", NULL,
+        choices = c("Average Temperature Max", "Average Temperature Min", "Average Rainfall")
+      ),
+      div(
+        class = "date-input-container",
         selectInput("heatmap_month", NULL,
-                    choices = month.name, selected = month.name[1]),
+          choices = month.name, selected = month.name[1]
+        ),
         selectInput("heatmap_year", NULL,
-                    choices = as.character(2020:2025), selected = format(Sys.Date(), "%Y"))
+          choices = as.character(2020:2025), selected = format(Sys.Date(), "%Y")
+        )
       ),
       actionButton("heatmap_show", "Show Heatmap", class = "heatmap-show")
     )
+  ),
+
+  # Mini window for displaying city information and comparison options
+  absolutePanel(
+    id = "mini-window",
+    top = 100,
+    actionButton("close-window", "x", class = "btn-close"),
+    h4("City Information"),
+    htmlOutput("city_info"),
+    uiOutput("data_type_line"),
+    plotlyOutput("city_plot"),
+    uiOutput("comparison_ui") # Placeholder for dynamic comparison UI
   )
 )
