@@ -117,122 +117,213 @@ server <- function(input, output, session) {
     }
   })
   
-  # Function to handle city selection
-  handle_city_selection <- function(city_name) {
-    city_data <- cities[cities$lga_name == city_name, ]
-    
-    if (nrow(city_data) > 0) {
-      coords <- st_coordinates(city_data)[1, ]
-      lng <- as.numeric(coords["X"])
-      lat <- as.numeric(coords["Y"])
-      
-      leafletProxy("map", session = session) %>% 
-        clearGroup("highlighted_city") %>%  # Clear previous highlighting
-        flyTo(lng = lng, lat = lat, zoom = 8, 
-              options = list(duration = 1)) %>%
-        addPolygons(
-          data = city_data,
-          color = "darkblue",  # high brightness color
-          weight = 2,          # Bezel Thickness
-          opacity = 1,
-          fillOpacity = 0.5,   # Polygon fill opacity
-          highlightOptions = highlightOptions(
-            color = "white", weight = 3,
-            bringToFront = TRUE
-          ),
-          label = ~lga_name,
-          labelOptions = labelOptions(
-            style = list("color" = "purple"),
-            textsize = "12px",
-            direction = "auto"
-          ),
-          group = "highlighted_city"  # Assignment to specific groups
-        )
-      
-      # Update the mini window content
-      output$city_info <- renderUI({
-        HTML(paste0(
-          "<strong>", city_name, "</strong><br>",
-          "Avg Max Temp: ", round(weather_data$temperature_avg[match(city_name, weather_data$location)], 1), "°C<br>",
-          "Avg Rainfall: ", round(weather_data$rainfall_avg[match(city_name, weather_data$location)], 1), "mm<br>"
-        ))
-      })
-      
-      # Create the interactive plot with plotly for the selected city
-      output$city_plot <- renderPlotly({
-        city_data_monthly <- weather_data_monthly[weather_data_monthly$location == city_name, ]
-        
-        plot_ly(
-          data = city_data_monthly,
-          x = ~month,
-          y = ~temperature_avg,
-          type = "scatter",
-          mode = "lines+markers",
-          line = list(color = "blue"),
-          name = city_name
-        ) %>%
-          layout(
-            title = paste("Average Max Temperature for", city_name),
-            xaxis = list(title = "Month", tickvals = 1:7, ticktext = c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul")),
-            yaxis = list(title = "Average Max Temperature (°C)")
-          )
-      })
-      
-      # Show the mini window
-      shinyjs::show("mini-window")
-      
-      # Dynamically generate the UI for adding additional cities to compare
-      output$comparison_ui <- renderUI({
-        tagList(
-          selectizeInput("city_compare", "Compare with other cities:", choices = cities$lga_name, multiple = TRUE),
-          actionButton("compare", "Compare")
-        )
-      })
-    }
+  # Function to generate the title suffix and y-axis label based on data type
+  generate_title_and_labels <- function(data_type) {
+  title_suffix <- if (data_type == "temperature_max") {
+    "Max Temperature"
+  } else if (data_type == "temperature_min") {
+    "Min Temperature"
+  } else {
+    "Rainfall"
   }
   
-  # Handle the comparison between the selected city and other cities
-  observeEvent(input$compare, {
-    city_name <- selected_city()  # Get the selected city from the reactive variable
-    compare_cities <- input$city_compare
-    
-    if (!is.null(city_name) && city_name != "") {
-      handle_city_comparison(city_name, compare_cities)
-    }
-  })
+  y_axis_label <- if (data_type == "temperature_max") {
+    "Average Max Temperature (°C)"
+  } else if (data_type == "temperature_min") {
+    "Average Min Temperature (°C)"
+  } else {
+    "Average Rainfall (mm)"
+  }
   
-  handle_city_comparison <- function(city_name, compare_cities) {
-    all_cities <- c(city_name, compare_cities)
+  return(list(title_suffix = title_suffix, y_axis_label = y_axis_label))
+}
+
+# Function to render the plotly plot
+render_plot <- function(plot, title_prefix, title_suffix, y_axis_label) {
+  plot %>%
+    layout(
+      title = paste(title_prefix, title_suffix),
+      xaxis = list(title = "Month", tickvals = 1:7, ticktext = c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul")),
+      yaxis = list(title = y_axis_label)
+    )
+}
+
+# Function to handle city selection and update the map
+handle_city_selection <- function(city_name) {
+  city_data <- cities[cities$lga_name == city_name, ]
+  
+  if (nrow(city_data) > 0) {
+    coords <- st_coordinates(city_data)[1, ]
+    lng <- as.numeric(coords["X"])
+    lat <- as.numeric(coords["Y"])
     
-    # Initialize a fresh plotly object
-    plot <- plot_ly()
+    leafletProxy("map", session = session) %>% 
+      clearGroup("highlighted_city") %>%  # Clear previous highlighting
+      flyTo(lng = lng, lat = lat, zoom = 8, 
+            options = list(duration = 1)) %>%
+      addPolygons(
+        data = city_data,
+        color = "darkblue",  # high brightness color
+        weight = 2,          # Bezel Thickness
+        opacity = 1,
+        fillOpacity = 0.5,   # Polygon fill opacity
+        highlightOptions = highlightOptions(
+          color = "white", weight = 3,
+          bringToFront = TRUE
+        ),
+        label = ~lga_name,
+        labelOptions = labelOptions(
+          style = list("color" = "purple"),
+          textsize = "12px",
+          direction = "auto"
+        ),
+        group = "highlighted_city"  # Assignment to specific groups
+      )
     
-    # Add traces for each city in the comparison
-    for (city in all_cities) {
-      city_data <- weather_data_monthly[weather_data_monthly$location == city, ]
-      
-      if (nrow(city_data) > 0) {
-        plot <- plot %>%
-          add_trace(
-            x = city_data$month,
-            y = city_data$temperature_avg,
-            type = "scatter",
-            mode = "lines+markers",
-            name = city
-          )
+    # Update the mini window content
+    output$city_info <- renderUI({
+      HTML(paste0(
+        "<strong>", city_name, "</strong><br>",
+        "Average Max Temp: ", round(weather_data$temperature_avg[match(city_name, weather_data$location)], 1), "°C<br>",
+        "Averageg Rainfall: ", round(weather_data$rainfall_avg[match(city_name, weather_data$location)], 1), "mm<br>"
+      ))
+    })
+
+    output$data_type_line <- renderUI({
+      selectInput("data_type_line", "Select Data Type:", 
+                  choices = c("Average Temperature Max" = "temperature_max", 
+                          "Average Temperature Min" = "temperature_min", 
+                          "Average Rainfall" = "rainfall" ), 
+                  selected = "Average Temperature Max")
+    }) 
+
+    observeEvent(input$data_type_line, {
+      city_name <- selected_city()  # Get the selected city from the reactive variable
+      compare_cities <- input$city_compare
+
+      if (!is.null(city_name) && city_name != "") {
+        handle_city_comparison(city_name, compare_cities)
       }
-    }
+    })
+
+    # Show the mini window
+    shinyjs::show("mini-window")
     
-    # Render the plot
-    output$city_plot <- renderPlotly({
-      plot %>%
-        layout(
-          title = "Comparison of Average Max Temperature",
-          xaxis = list(title = "Month", tickvals = 1:7, ticktext = c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul")),
-          yaxis = list(title = "Average Max Temperature (°C)")
-        )
+    # Dynamically generate the UI for adding additional cities to compare
+    output$comparison_ui <- renderUI({
+      tagList(
+        selectizeInput("city_compare",
+          "Compare with other cities:", 
+          choices = cities$lga_name, 
+          multiple = TRUE, 
+          selected = NULL, 
+          options = list(
+            placeholder = 'Select cities to compare',
+            plugins = list('remove_button')  # Enables the small cross to remove cities
+          ))
+      )
     })
   }
+  
+}
+
+index_graph <- reactiveVal(0)
+initial_width <- reactiveVal(NULL)
+plot_width <- reactiveVal(NULL)
+
+# Observe initial width and plot width updates
+observeEvent(input$initialWidth, {
+  initial_width(input$initialWidth)
+})
+
+observeEvent(input$plotWidth, {
+  plot_width(input$plotWidth)
+})
+
+# Function to handle the comparison between cities
+handle_city_comparison <- function(city_name, compare_cities) {
+  # Capture the initial width and plot width on the first run
+  if (index_graph() == 0) {
+    shinyjs::runjs('
+      var initialWidth = $("#mini-window").width();  // Get the initial width of the pop-up window
+      var plotWidth = $("#city_plot").width();  // Get the initial width of the plot
+      Shiny.setInputValue("plotWidth", plotWidth);
+      Shiny.setInputValue("initialWidth", initialWidth);  // Pass the initial width back to Shiny
+    ')
+    index_graph(1)  # Set index_graph to 1 after the first initialization
+  }
+
+  # Determine which cities to include in the plot
+  if (is.null(compare_cities) || length(compare_cities) == 0) {
+    all_cities <- city_name
+    title_prefix <- "Average"
+    # Revert to initial size if no comparison
+    shinyjs::runjs(sprintf('
+      $("#mini-window").css("width", "500px");  // Set the pop-up window to its initial size
+      $("#city_plot").css("width", "450px");  // Set the plot width to its initial size
+    ', initial_width(), plot_width()))
+    index_graph(1)  # Reset the index for future expansions
+
+  } else if (length(compare_cities) == 1 && index_graph() == 1) {
+    all_cities <- unique(c(city_name, compare_cities))
+    title_prefix <- "Comparison of"
+    # Expand the pop-up window when there is a comparison
+    shinyjs::runjs('
+      $("#mini-window").css("width", "650px")
+      $("#city_plot").css("width", "600px")
+    ')
+    index_graph(2)  # Set index to indicate that the pop-up has been expanded
+  } else {
+    all_cities <- unique(c(city_name, compare_cities))
+    title_prefix <- "Comparison of"
+  }
+
+  # Initialize a fresh plotly object
+  plot <- plot_ly()
+  
+  # Add traces for each city in the comparison
+  for (city in all_cities) {
+    query_data <- sprintf("
+      SELECT location,
+      MONTH(date) as month,
+      AVG(%s) as data_avg
+      FROM daily_weather
+      WHERE location = '%s' AND MONTH(date) BETWEEN 1 AND 7
+      GROUP BY location, month", input$data_type_line, city)
+      
+    city_data <- dbGetQuery(db, query_data)
+    
+    if (nrow(city_data) > 0) {
+      plot <- plot %>%
+        add_trace(
+          x = city_data$month,
+          y = city_data$data_avg,
+          type = "scatter",
+          mode = "lines+markers",
+          name = city
+        )
+    }
+  }
+  
+  # Get title suffix and y-axis label
+  labels <- generate_title_and_labels(input$data_type_line)
+  
+  # Render the plot
+  output$city_plot <- renderPlotly({
+    render_plot(plot, title_prefix, labels$title_suffix, labels$y_axis_label)
+  })
+  
+  shinyjs::runjs(' $("#mini-window").css("width", $("#mini-window").prop("scrollWidth") + "100 px"); ')
+}
+
+observe({
+  city_name <- selected_city()  # Get the selected city from the reactive variable
+  compare_cities <- input$city_compare
+  
+  if (!is.null(city_name) && !is.null(input$data_type_line)) {
+    handle_city_comparison(city_name, compare_cities)
+  }
+})
   
   # Handle close button click
   observeEvent(input$`close-window`, {
