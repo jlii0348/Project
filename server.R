@@ -187,7 +187,7 @@ server <- function(input, output, session) {
           selectizeInput("city_compare", "Compare with other cities:", choices = cities$lga_name, multiple = TRUE),
           actionButton("compare", "Compare"),
           # 添加周选择功能的UI元素
-          selectInput("week_select", "Select Week:", choices = 1:31),
+          selectInput("week_select", "Select Week:", choices = c("Select a week" = "", 1:31)),
           actionButton("show_weekly_data", "Show Weekly Data")
         )
       })
@@ -198,13 +198,21 @@ server <- function(input, output, session) {
   observeEvent(input$compare, {
     city_name <- selected_city()  # Get the selected city from the reactive variable
     compare_cities <- input$city_compare
+    selected_week <- input$week_select  # 获取用户选择的周数
     
     if (!is.null(city_name) && city_name != "") {
-      handle_city_comparison(city_name, compare_cities)
+      if (is.null(selected_week) || selected_week == "") {
+        # 如果没有选择特定的周，则显示月度数据
+        handle_city_comparison_monthly(city_name, compare_cities)
+      } else {
+        # 如果选择了特定的周，则显示周数据
+        handle_city_comparison_weekly(city_name, compare_cities, as.integer(selected_week))
+      }
     }
   })
   
-  handle_city_comparison <- function(city_name, compare_cities) {
+  # Function to handle monthly comparison of cities
+  handle_city_comparison_monthly <- function(city_name, compare_cities) {
     all_cities <- c(city_name, compare_cities)
     
     # Initialize a fresh plotly object
@@ -230,10 +238,55 @@ server <- function(input, output, session) {
     output$city_plot <- renderPlotly({
       plot %>%
         layout(
-          title = "Comparison of Average Max Temperature",
+          title = "Comparison of Average Max Temperature (Monthly)",
           xaxis = list(title = "Month", tickvals = 1:7, ticktext = c("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul")),
           yaxis = list(title = "Average Max Temperature (°C)")
         )
+    })
+  }
+  
+  # Function to handle weekly comparison of cities
+  handle_city_comparison_weekly <- function(city_name, compare_cities, selected_week) {
+    all_cities <- c(city_name, compare_cities)
+    
+    # 定义查询的起始周和结束周
+    start_week <- max(1, selected_week - 2)  # 最小为第1周
+    end_week <- selected_week + 2
+    
+    # Initialize a fresh plotly object
+    plot <- plot_ly()
+    
+    # Add traces for each city in the comparison
+    for (city in all_cities) {
+        # 从数据库中提取从 start_week 到 end_week 的所有周的数据
+        weekly_data <- dbGetQuery(db, sprintf("
+            SELECT DATE_FORMAT(date, '%%Y-%%u') AS week, AVG(temperature_max) as temperature_avg, AVG(rainfall) as rainfall_avg
+            FROM daily_weather
+            WHERE location = '%s' AND WEEK(date, 3) BETWEEN %d AND %d
+            GROUP BY week
+            ORDER BY week
+        ", city, start_week, end_week))
+        
+        if (nrow(weekly_data) > 0) {
+            plot <- plot %>%
+                add_trace(
+                    x = weekly_data$week,
+                    y = weekly_data$temperature_avg,
+                    type = "scatter",
+                    mode = "lines+markers",  # 使用折线图
+                    name = city
+                )
+        }
+    }
+    
+    # Render the plot
+    output$city_plot <- renderPlotly({
+        plot %>%
+            layout(
+                title = paste("Comparison of Average Max Temperature from Week", start_week, "to Week", end_week),
+                xaxis = list(title = "Week"),
+                yaxis = list(title = "Average Max Temperature (°C)")
+            )
     })
   }
   
@@ -242,14 +295,19 @@ server <- function(input, output, session) {
     selected_week <- as.integer(input$week_select)
     city_name <- selected_city()  # 从反应性变量中获取选定的城市
     
-    if (!is.null(city_name) && !is.null(selected_week)) {
-        # 从数据库中提取选定城市的指定周的数据
+    if (!is.null(city_name) && !is.null(selected_week) && selected_week != "") {
+        # 定义查询的起始周和结束周
+        start_week <- max(1, selected_week - 2)  # 最小为第1周
+        end_week <- selected_week + 2
+        
+        # 从数据库中提取选定城市从 start_week 到 end_week 的所有周的数据
         weekly_data <- dbGetQuery(db, sprintf("
             SELECT DATE_FORMAT(date, '%%Y-%%u') AS week, AVG(temperature_max) as temperature_avg, AVG(rainfall) as rainfall_avg
             FROM daily_weather
-            WHERE location = '%s' AND WEEK(date, 3) = %d
+            WHERE location = '%s' AND WEEK(date, 3) BETWEEN %d AND %d
             GROUP BY week
-        ", city_name, selected_week))
+            ORDER BY week
+        ", city_name, start_week, end_week))
         
         # 更新 Plotly 图表以展示选定周的数据
         output$city_plot <- renderPlotly({
@@ -260,10 +318,10 @@ server <- function(input, output, session) {
                 type = "scatter",
                 mode = "lines+markers",
                 line = list(color = "blue"),
-                name = paste("Week", selected_week, "of", city_name)
+                name = paste("Week", start_week, "to Week", end_week, "of", city_name)
             ) %>%
             layout(
-                title = paste("Weekly Weather Data for", city_name, "in Week", selected_week),
+                title = paste("Weekly Weather Data for", city_name, "from Week", start_week, "to Week", end_week),
                 xaxis = list(title = "Date"),
                 yaxis = list(title = "Average Max Temperature (°C)")
             )
@@ -272,12 +330,11 @@ server <- function(input, output, session) {
   })
   
   # Handle close button click
-  observeEvent(input$close-window, {
+  observeEvent(input$`close-window`, {
     shinyjs::hide("mini-window")
     # Clear the highlighted city on the map
     leafletProxy("map", session = session) %>%
       clearGroup("highlighted_city")
   })
 }
-
 
