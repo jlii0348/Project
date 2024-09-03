@@ -81,6 +81,8 @@ ui <- fluidPage(
         z-index: 1001;
         border-radius: 5px;
         display: none;
+        overflow: auto;
+        transition: width 0.5s ease;
       }
       #close-window {
         position: absolute;
@@ -112,7 +114,7 @@ ui <- fluidPage(
     div(
       class = "heatmap-container",
       selectInput("heatmap_datatype", NULL,
-        choices = c("Avg Temperature Max", "Avg Temperature Min", "Avg Rainfall")
+        choices = c("Average Temperature Max", "Average Temperature Min", "Average Rainfall")
       ),
       div(
         class = "date-input-container",
@@ -129,10 +131,13 @@ ui <- fluidPage(
 
   # Mini window for displaying city information and comparison options
   absolutePanel(
-    id = "mini-window", top = 100,
-    h4("City Information"),
+    id = "mini-window",
+    top = 100,
     actionButton("close-window", "x", class = "btn-close"),
+    h4("City Information"),
     htmlOutput("city_info"),
+    uiOutput("data_type_line"),
+    uiOutput("data_frequency"),
     plotlyOutput("city_plot"),
     uiOutput("comparison_ui") # Placeholder for dynamic comparison UI
   )
