@@ -3,6 +3,7 @@ if (!require(leaflet)) install.packages("leaflet", repos = "http://cran.us.r-pro
 if (!require(shinyjs)) install.packages("shinyjs", repos = "http://cran.us.r-project.org")
 if (!require(plotly)) install.packages("plotly", repos = "http://cran.us.r-project.org")
 
+source("mini_pop_up.R")
 # Define UI for application
 ui <- fluidPage(
   useShinyjs(), # Initialize shinyjs
@@ -74,7 +75,7 @@ ui <- fluidPage(
         top: 150%;
         left: 50%;
         transform: translate(-50%, -5%);
-        width: 500px;
+        width: 600px;
         background-color: white;
         padding: 10px;
         box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
@@ -128,7 +129,7 @@ ui <- fluidPage(
       actionButton("heatmap_show", "Show Heatmap", class = "heatmap-show")
     )
   ),
-
+  
   # Mini window for displaying city information and comparison options
   absolutePanel(
     id = "mini-window",
@@ -136,8 +137,8 @@ ui <- fluidPage(
     actionButton("close-window", "x", class = "btn-close"),
     h4("City Information"),
     htmlOutput("city_info"),
-    uiOutput("data_type_line"),
-    uiOutput("data_frequency"),
+    uiOutput("mini_window_controls"),
+    uiOutput("date_filter_ui"),
     plotlyOutput("city_plot"),
     uiOutput("comparison_ui") # Placeholder for dynamic comparison UI
   )
