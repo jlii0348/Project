@@ -14,7 +14,7 @@ db <- dbConnect(
   RMySQL::MySQL(),
   host = "localhost",
   user = "root",
-  password = "FIT3161_3163_Proj08", # replace with your password
+  password = "Li13971615433", # replace with your password
   dbname = "FIT3161_3163_Proj08"
 )
 
@@ -201,33 +201,32 @@ server <- function(input, output, session) {
       max_month <- get_latest_city_data(city_name)$month
       max_date <- get_latest_city_data(city_name)$day
 
-      # Update the mini window content
-      output$city_info <- renderUI({
-        formatted_date <- sprintf("%s-%02d-%02d", max_year, as.numeric(max_month), as.numeric(max_date))
-
-        HTML(paste0(
-          "<strong>", city_name, "</strong><br>",
-          "Date: ", formatted_date, "<br>",
-          "Max Temp: ", latest_data$temperature_max, "°C<br>",
-          "Min Temp: ", latest_data$temperature_min, "°C<br>",
-          "Rainfall: ", latest_data$rainfall, "mm<br>"
-        ))
-      })
-
       output$mini_window_controls <- renderUI({
-        div(
-          style = "display: flex; gap: 10px; align-items: center;",
-          selectInput("data_type_line", "Data Type:", 
-                      choices = c("Avg Temperature Max" = "temperature_max", 
-                                  "Avg Temperature Min" = "temperature_min", 
-                                  "Avg Rainfall" = "rainfall",
-                                  "Scatter Plot: Avg Temp vs Rainfall" = "scatter_plot"), 
-                      selected = "temperature_max"),
-          selectInput("data_frequency", "Data Frequency:", 
-                      choices = c("Daily" = "daily", "Monthly" = "monthly", "Yearly" = "yearly"), 
-                      selected = "monthly")
-        )
-      })
+  div(
+    style = "display: flex; gap: 10px; align-items: center;",
+    
+    # 左边放Data Type下拉框
+    selectInput("data_type_line", "Data Type:", 
+                choices = c("Avg Temperature Max" = "temperature_max", 
+                            "Avg Temperature Min" = "temperature_min", 
+                            "Avg Rainfall" = "rainfall",
+                            "Scatter Plot: Avg Temp vs Rainfall" = "scatter_plot"), 
+                selected = "temperature_max"),
+    
+    # 右边放Toggle Scatter Plot按钮和Data Frequency下拉框
+    div(
+      style = "display: flex; flex-direction: column; align-items: flex-start;",
+      
+      # Toggle Scatter Plot按钮放在Data Frequency正上方
+      actionButton("toggle_scatter", "Toggle Scatter Plot", class = "btn-primary"),
+      
+      # Data Frequency下拉框
+      selectInput("data_frequency", "Data Frequency:", 
+                  choices = c("Daily" = "daily", "Monthly" = "monthly", "Yearly" = "yearly"), 
+                  selected = "monthly")
+    )
+  )
+})
 
       output$date_filter_ui <- renderUI({
         req(input$data_frequency)
@@ -320,6 +319,17 @@ server <- function(input, output, session) {
         updateSelectInput(session, "end_day", choices = days_in_month, selected = min(days_in_month))
         handle_city_comparison(city_name, compare_cities)
       })
+
+
+      observeEvent(input$toggle_scatter, {
+  # 如果当前选择不是scatter plot，则切换到scatter plot
+  if (input$data_type_line != "scatter_plot") {
+    updateSelectInput(session, "data_type_line", selected = "scatter_plot")
+  } else {
+    # 如果当前选择是scatter plot，则切换回之前的选项（可以是默认值或之前用户选择的值）
+    updateSelectInput(session, "data_type_line", selected = "temperature_max")
+  }
+})
 
       shinyjs::show("mini-window")
 
@@ -554,5 +564,3 @@ server <- function(input, output, session) {
       clearGroup("highlighted_city")
   })
 }
-
-
