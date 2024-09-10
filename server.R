@@ -205,7 +205,7 @@ server <- function(input, output, session) {
   div(
     style = "display: flex; gap: 10px; align-items: center;",
     
-    # 左边放Data Type下拉框
+    # Data Type box at left side 
     selectInput("data_type_line", "Data Type:", 
                 choices = c("Avg Temperature Max" = "temperature_max", 
                             "Avg Temperature Min" = "temperature_min", 
@@ -213,14 +213,14 @@ server <- function(input, output, session) {
                             "Scatter Plot: Avg Temp vs Rainfall" = "scatter_plot"), 
                 selected = "temperature_max"),
     
-    # 右边放Toggle Scatter Plot按钮和Data Frequency下拉框
+    # Toggle Scatter Plot at right side 和Data Frequency drop down box 
     div(
       style = "display: flex; flex-direction: column; align-items: flex-start;",
       
-      # Toggle Scatter Plot按钮放在Data Frequency正上方
+      # Toggle Scatter Plot above Data Frequency
       actionButton("toggle_scatter", "Toggle Scatter Plot", class = "btn-primary"),
       
-      # Data Frequency下拉框
+      # Data Frequency drop down box 
       selectInput("data_frequency", "Data Frequency:", 
                   choices = c("Daily" = "daily", "Monthly" = "monthly", "Yearly" = "yearly"), 
                   selected = "monthly")
@@ -322,11 +322,11 @@ server <- function(input, output, session) {
 
 
       observeEvent(input$toggle_scatter, {
-  # 如果当前选择不是scatter plot，则切换到scatter plot
+  #  if not scatter plot，then switch scatter plot
   if (input$data_type_line != "scatter_plot") {
     updateSelectInput(session, "data_type_line", selected = "scatter_plot")
   } else {
-    # 如果当前选择是scatter plot，则切换回之前的选项（可以是默认值或之前用户选择的值）
+    # if it is scatter plot，
     updateSelectInput(session, "data_type_line", selected = "temperature_max")
   }
 })
@@ -452,37 +452,36 @@ server <- function(input, output, session) {
       end_date <- sprintf("%s-12-31", input$end_year)
     }
 
-   if (input$data_type_line == "scatter_plot") {
-  # Query for scatter plot data (group by day or month to get multiple points)
-  query_data <- sprintf("
-    SELECT DATE(date) as time_period, AVG(temperature_max) as avg_temp, AVG(rainfall) as avg_rainfall
-    FROM daily_weather
-    WHERE location = '%s'
-    AND date BETWEEN '%s' AND '%s'
-    GROUP BY time_period", 
-    city_name, start_date, end_date)
+     if (input$data_type_line == "scatter_plot") {
+      # Query for scatter plot data (group by day or month to get multiple points)
+      query_data <- sprintf("
+        SELECT DATE(date) as time_period, AVG(temperature_max) as avg_temp, AVG(rainfall) as avg_rainfall
+        FROM daily_weather
+        WHERE location = '%s'
+        AND date BETWEEN '%s' AND '%s'
+        GROUP BY time_period", 
+        city_name, start_date, end_date)
     
       city_data <- dbGetQuery(db, query_data)
     
       if (nrow(city_data) > 0) {
-    plot <- plot_ly(
-      city_data,
-      x = ~avg_temp,
-      y = ~avg_rainfall,
-      type = "scatter",
-      mode = "markers",
-      name = city_name
-    )
-      
+        # 创建线性回归模型
+        model <- lm(avg_rainfall ~ avg_temp, data = city_data)
+        
+        # 生成散点图和回归线
+        plot <- plot_ly(city_data, x = ~avg_temp, y = ~avg_rainfall, type = "scatter", mode = "markers", name = city_name) %>%
+          add_trace(x = city_data$avg_temp, y = fitted(model), mode = "lines", name = "Linear Regression", line = list(color = 'red'))
+        
         output$city_plot <- renderPlotly({
-      plot %>%
-        layout(
-          title = paste("Scatter Plot of Avg Temp and Rainfall for", city_name),
-          xaxis = list(title = "Avg Temperature Max (°C)"),
-          yaxis = list(title = "Avg Rainfall (mm)")
-        )
-    })
-  }
+          plot %>%
+            layout(
+              title = paste("Scatter Plot of Avg Temp and Rainfall with Linear Regression for", city_name),
+              xaxis = list(title = "Avg Temperature Max (°C)"),
+              yaxis = list(title = "Avg Rainfall (mm)")
+            )
+        })
+      }
+     
 
     } else {
       group_by_column <- switch(input$data_frequency,
