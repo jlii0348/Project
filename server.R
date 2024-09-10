@@ -14,7 +14,7 @@ db <- dbConnect(
   RMySQL::MySQL(),
   host = "localhost",
   user = "root",
-  password = "Li13971615433", # replace with your password
+  password = "FIT3161_3163_Proj08", # replace with your password
   dbname = "FIT3161_3163_Proj08"
 )
 
