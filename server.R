@@ -6,6 +6,7 @@ if (!require(DBI)) install.packages("DBI", repos = "http://cran.us.r-project.org
 if (!require(RMySQL)) install.packages("RMySQL", repos = "http://cran.us.r-project.org")
 if (!require(base64enc)) install.packages("base64enc", repos = "http://cran.us.r-project.org")
 
+
 # read GeoJSON file
 cities <- st_read("cities_map.geojson")
 
@@ -141,7 +142,6 @@ get_latest_city_data <- function(city_name) {
   return (list(data = latest_data, year = max_year, month = max_month, day = max_date))
 }
 
-
   #get the avaialble years 
   get_year_range_for_city <- function(city_name) {
     query <- sprintf("
@@ -153,13 +153,23 @@ get_latest_city_data <- function(city_name) {
     return(year_data)
   }
 
-  # Utility function to get the number of days in a month based on month and year
-  get_days_in_month <- function(month, year) {
-    month_num <- match(month, month.name)  # Convert month name to month number
-    days_in_month <- ifelse(month_num %in% c(1, 3, 5, 7, 8, 10, 12), 31,
-                    ifelse(month_num %in% c(4, 6, 9, 11), 30,
-                    ifelse((year %% 4 == 0 & year %% 100 != 0) | (year %% 400 == 0), 29, 28)))
-    return  (1:days_in_month)
+   # Utility function to get the number of days in a month based on city, month, and year
+  get_days_in_month <- function(city_name, month_name, year) {
+    # Convert the month name (e.g., January) to its numeric value (e.g., 01)
+    month_numeric <- sprintf("%02d", match(month_name, month.name))
+    
+    # Query to get the max date within that month
+    max_date_query <- sprintf("
+        SELECT MAX(DAY(date)) as max_date
+        FROM daily_weather
+        WHERE YEAR(date) = '%s' AND MONTH(date) = '%s' AND location = '%s'", 
+        year, month_numeric, city_name)
+    
+    max_date <- dbGetQuery(db, max_date_query)$max_date
+    print(max_date)
+    
+    # Return a sequence from 1 to max_date (e.g., 1:31 for January)
+    return (list(days = 1:max_date, max_date = max_date))
   }
 
 # Function to handle city selection and update the map
@@ -231,6 +241,7 @@ get_latest_city_data <- function(city_name) {
     )
     })  
 
+
     output$date_filter_ui <- renderUI({
     req(input$data_frequency)
     city_name <- selected_city()
@@ -240,12 +251,12 @@ get_latest_city_data <- function(city_name) {
           div(style = "display: flex; gap: 10px;",
             selectInput("start_year", "Start Year", choices = min_year:max_year, selected = max_year),
             selectInput("start_month", "Start Month", choices = month.name[1:max_month], selected = month.name[1]),
-            selectInput("start_day", "Start Day", choices = get_days_in_month("January", min_year), selected = 1)
+            selectInput("start_day", "Start Day", choices = get_days_in_month(city_name, "January", max_year)$days, selected = 1)
           ),
           div(style = "display: flex; gap: 10px;",
             selectInput("end_year", "End Year", choices = min_year:max_year, selected = max_year),
-            selectInput("end_month", "End Month", choices = month.name[1:max_month], selected = month.name[max_month]),
-            selectInput("end_day", "End Day", choices = get_days_in_month("January", min_year), selected = 31)
+            selectInput("end_month", "End Month", choices = month.name[1:max_month], selected = month.name[1]),
+            selectInput("end_day", "End Day", choices = get_days_in_month(city_name, "January", max_year)$days, selected = get_days_in_month(city_name, "January", max_year)$max_date)
           )
         )
       } else if (input$data_frequency == "monthly") {
@@ -290,12 +301,12 @@ get_latest_city_data <- function(city_name) {
       }
     })
 
-      #for DATE FILTER MONTH
+       #for DATE FILTER MONTH
     observeEvent(input$start_month, {
       city_name <- selected_city()  # Get the selected city from the reactive variable
       compare_cities <- input$city_compare
       req(input$start_month)
-      days_in_month <- get_days_in_month(input$start_month, as.numeric(input$start_year))
+      days_in_month <- get_days_in_month(city_name, input$start_month, as.numeric(input$start_year))$days
       updateSelectInput(session, "start_day", choices = days_in_month, selected = min(days_in_month))
       handle_city_comparison(city_name,compare_cities)
     })  
@@ -305,7 +316,7 @@ get_latest_city_data <- function(city_name) {
       city_name <- selected_city()  # Get the selected city from the reactive variable
       compare_cities <- input$city_compare
       req(input$start_year)
-      days_in_month <- get_days_in_month(input$start_month, as.numeric(input$start_year))
+      days_in_month <- get_days_in_month(city_name, input$start_month, as.numeric(input$start_year))$days
       updateSelectInput(session, "start_day", choices = days_in_month, selected = min(days_in_month))
       handle_city_comparison(city_name,compare_cities)
     })  
@@ -315,8 +326,8 @@ get_latest_city_data <- function(city_name) {
       city_name <- selected_city()  # Get the selected city from the reactive variable
       compare_cities <- input$city_compare
       req(input$end_year)  # Ensure end_year is available
-      days_in_month <- get_days_in_month(input$end_month, as.numeric(input$end_year))
-      updateSelectInput(session, "end_day", choices = days_in_month, selected = min(days_in_month))
+      days_in_month <- get_days_in_month(city_name, input$end_month, as.numeric(input$end_year))$days
+      updateSelectInput(session, "end_day", choices = days_in_month, selected = max(days_in_month))
       handle_city_comparison(city_name,compare_cities)
     })
 
@@ -325,10 +336,11 @@ get_latest_city_data <- function(city_name) {
       city_name <- selected_city()  # Get the selected city from the reactive variable
       compare_cities <- input$city_compare
       req(input$end_month)  # Ensure end_month is available
-      days_in_month <- get_days_in_month(input$end_month, as.numeric(input$end_year))
-      updateSelectInput(session, "end_day", choices = days_in_month, selected = min(days_in_month))
+      days_in_month <- get_days_in_month(city_name, input$end_month, as.numeric(input$end_year))$days
+      updateSelectInput(session, "end_day", choices = days_in_month, selected = max(days_in_month))
       handle_city_comparison(city_name,compare_cities)
     })
+    
     # Show the mini window
     shinyjs::show("mini-window")
     
@@ -396,14 +408,39 @@ get_latest_city_data <- function(city_name) {
     # Convert start_date and end_date to Date objects if they are not already
     start_date <- as.Date(start_date)
     end_date <- as.Date(end_date)
-    
+
+    total_days <- as.numeric(difftime(end_date, start_date, units = "days"))
+
     # Determine x-axis labels and tick values based on the frequency
     if (frequency == "daily") {
-      # Generate sequence of dates for daily frequency
+
+      if (total_days < 20) {
+      # Show daily labels for less than 20 days
       dates_seq <- seq(start_date, end_date, by = "day")
-      x_axis_title <- "Date"
       tickvals <- dates_seq
-      ticktext <- format(dates_seq, "%d-%b")  # Display as day and abbreviated month
+      ticktext <- format(dates_seq, "%d-%b")  # Day and abbreviated month
+      
+    } else if (total_days >= 20 && total_days <= 60) {
+      # Show weekly labels for 20 days to 2 months
+      dates_seq <- seq(start_date, end_date, by = "week")
+      tickvals <- dates_seq
+      ticktext <- format(dates_seq, "%d-%b")  # Day and abbreviated month
+      
+    } else if (total_days > 60 && total_days <= 90) {
+      # Show fortnightly labels for 2 to 3 months
+      dates_seq <- seq(start_date, end_date, by = "2 weeks")
+      tickvals <- dates_seq
+      ticktext <- format(dates_seq, "%d-%b")  # Day and abbreviated month
+      
+    } else {
+      # Show monthly labels for more than 3 months
+      dates_seq <- seq(start_date, end_date, by = "month")
+      tickvals <- dates_seq
+      ticktext <- format(dates_seq, "%b-%Y")  # Abbreviated month and year
+    }
+    
+    x_axis_title <- "Date"
+  
     } else if (frequency == "monthly") {
       # Generate sequence of months for monthly frequency
       dates_seq <- seq(start_date, end_date, by = "month")
@@ -546,6 +583,11 @@ get_latest_city_data <- function(city_name) {
     
     # Handle close button click
     observeEvent(input$`close-window`, {
+      output$city_info <- renderUI({})
+      output$mini_window_controls <- renderUI({})
+      output$date_filter_ui <- renderUI({})
+      output$city_plot <- renderPlotly({})
+      
       shinyjs::hide("mini-window")
       # Clear the highlighted city on the map
       leafletProxy("map", session = session) %>%

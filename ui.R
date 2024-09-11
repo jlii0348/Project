@@ -3,7 +3,7 @@ if (!require(leaflet)) install.packages("leaflet", repos = "http://cran.us.r-pro
 if (!require(shinyjs)) install.packages("shinyjs", repos = "http://cran.us.r-project.org")
 if (!require(plotly)) install.packages("plotly", repos = "http://cran.us.r-project.org")
 
-source("mini_pop_up.R")
+# source("mini_pop_up.R")
 # Define UI for application
 ui <- fluidPage(
   useShinyjs(), # Initialize shinyjs
@@ -72,6 +72,8 @@ ui <- fluidPage(
 
       #mini-window {
         position: absolute;
+        max-height: 100%; 
+        height: auto;
         top: 150%;
         left: 50%;
         transform: translate(-50%, -5%);
@@ -85,6 +87,7 @@ ui <- fluidPage(
         overflow: auto;
         transition: width 0.5s ease;
       }
+      
       #close-window {
         position: absolute;
         top: 5px;
