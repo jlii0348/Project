@@ -17,9 +17,13 @@ ui <- fluidPage(
         padding: 0;
       }
       #map {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: 0;
+        left: 0;
         width: 100%;
         height: 100%;
-        position: absolute;
       }
       .leaflet-top.leaflet-left {
         z-index: 1000;
@@ -50,7 +54,7 @@ ui <- fluidPage(
         display: flex;
         flex-direction: column;
         align-items: flex-end;
-        margin-right: 20px; /* Adjust this value as needed */
+        margin-right: 10px; /* Adjust this value as needed */
       }
       .heatmap-container .form-control {
         width: 20px; /* Adjust width to fit content */
@@ -76,10 +80,10 @@ ui <- fluidPage(
         text-align: right; /* Align content inside to the right */
         margin-top: -10px; /* Add some space between the year input and the toggle */
       }
-
       #mini-window {
         position: absolute;
-        top: 150%;
+        max-height: 90%;
+        top: 100%;
         left: 50%;
         transform: translate(-50%, -5%);
         width: 600px;
@@ -102,6 +106,21 @@ ui <- fluidPage(
         color: #999;
         cursor: pointer;
       }
+      #shiny-notification-panel {
+        position: fixed;
+        top: 80%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 9999;  /* Ensures it's above all other elements */
+        max-width: 300px;
+      }
+      .shiny-notification {
+        text-align: center;  /* Center the text in the notification */
+        font-size: 16px;
+        padding: 10px;
+        border-radius: 8px;
+        box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.1);
+      }
     "))
   ),
   leafletOutput("map", width = "100%", height = "100%"),
@@ -122,7 +141,7 @@ ui <- fluidPage(
     div(
       class = "heatmap-container",
       selectInput("heatmap_datatype", NULL,
-                  choices = c("Average Temperature Max" = "temperature_max", "Average Temperature Min" = "temperature_min", "Average Rainfall" = "rainfall")
+                  choices = c("Average Max Temperature" = "temperature_max", "Average Min Temperature" = "temperature_min", "Average Rainfall" = "rainfall")
       ),
       div(
         class = "date-input-container",

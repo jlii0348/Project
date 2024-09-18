@@ -332,18 +332,19 @@ server <- function(input, output, session) {
       }) 
       
       observeEvent(input$start_day, {
-        # Dynamically update the end day based on the selected start year, month, and day
-        if (input$start_year == input$end_year && input$start_month == input$end_month) {
-          days_in_month <- get_days_in_month(city_name, input$start_month, input$start_year)$days
-          updateSelectInput(session, "end_day", 
-                            choices = input$start_day:max(days_in_month), 
-                            selected = max(input$start_day, input$end_day))  # Retain end_day if valid
-        } else {
-          days_in_month <- get_days_in_month(city_name, input$end_month, input$end_year)$days
-          updateSelectInput(session, "end_day", choices = 1:days_in_month)
-        }
-      })
-      
+      # Ensure the end day is not earlier than the start day
+      if (input$start_year == input$end_year && input$start_month == input$end_month) {
+        # If the end day is earlier than the start day, reset the end day to the start day
+        days_in_month <- get_days_in_month(city_name, input$start_month, input$start_year)$days
+        input <- as.numeric(input$start_day)+1
+        updateSelectInput(session, "end_day", choices = input:max(days_in_month), selected = input)
+      } else {
+        # Otherwise, update the end day choices normally
+        days_in_month <- get_days_in_month(city_name, input$end_month, input$end_year)$days
+        updateSelectInput(session, "end_day", choices = 1:days_in_month, selected = input$start_day)
+      }
+    })
+
       #for DATE FILTER MONTH
       observeEvent(input$end_month, {
         city_name <- selected_city()  # Get the selected city from the reactive variable
@@ -417,7 +418,7 @@ server <- function(input, output, session) {
     return(list(title_suffix = title_suffix, y_axis_label = y_axis_label))
   }
   
-  ## Function to render the plotly plot
+    ## Function to render the plotly plot
   render_plot <- function(plot, title_prefix, title_suffix, y_axis_label, frequency, start_date, end_date) {
     
     # Ensure start_date and end_date are not NULL and are valid dates
@@ -431,6 +432,12 @@ server <- function(input, output, session) {
     # Convert start_date and end_date to Date objects if they are not already
     start_date <- as.Date(start_date)
     end_date <- as.Date(end_date)
+
+    # Check if start_date is after end_date and handle accordingly
+    if (start_date > end_date) {
+      showNotification("Start date cannot be after end date.", type = "error", duration = 5, closeButton = TRUE, id = "centered-notification")
+      return(NULL)  # Stop further processing to prevent errors
+    }
     
     total_days <- as.numeric(difftime(end_date, start_date, units = "days"))
     
@@ -466,10 +473,11 @@ server <- function(input, output, session) {
       
     } else if (frequency == "monthly") {
       # Generate sequence of months for monthly frequency
-      dates_seq <- seq(start_date, end_date, by = "month")
+      months_seq <- seq(start_date, end_date, by = "month")
       x_axis_title <- "Month"
-      tickvals <- dates_seq
-      ticktext <- month.name[as.numeric(format(dates_seq, "%m"))]
+      tickvals <- months_seq
+      ticktext <- month.name[as.numeric(format(months_seq, "%b-%Y"))]
+
     } else if (frequency == "yearly") {
       # Generate sequence of years for yearly frequency
       start_year <- as.numeric(format(start_date, "%Y"))
@@ -496,8 +504,7 @@ server <- function(input, output, session) {
         ,
         yaxis = list(title = y_axis_label)
       )
-  }
-  
+  } 
   # Function to handle the comparison between cities
   handle_city_comparison <- function(city_name, compare_cities) {
     # Capture the initial width and plot width on the first run
@@ -619,7 +626,7 @@ server <- function(input, output, session) {
   
   # Reactive value to track the state of the heatmap toggle
   heatmap_active <- reactiveVal(FALSE)
-  
+
   # Reactive data for heatmap based on user inputs
   filtered_data <- reactive({
     req(heatmap_active())  # Ensure the heatmap is toggled on
@@ -646,9 +653,18 @@ server <- function(input, output, session) {
     result <- left_join(cities, df, by = c("lga_name" = "location"))
     return(result)
   })
-  
+
   # Function to update the heatmap and legend
   update_heatmap <- function() {
+
+    if(input$heatmap_datatype == "temperature_max"){
+      title = "Average Max Temperature"
+    } else if (input$heatmap_datatype == "temperature_min"){
+      title = "Average Min Temperature"
+    } else{
+      title = "Average Rainfall"
+    }
+
     data <- filtered_data()
     
     if (nrow(data) == 0 || all(is.na(data$value))) {
@@ -657,32 +673,33 @@ server <- function(input, output, session) {
     }
     
     pal <- colorNumeric("viridis", domain = data$value, na.color = "transparent")
-    
-    leafletProxy("map") %>%
-      clearGroup("heatmap") %>%
-      clearControls() %>%
-      addPolygons(
-        data = data,
+  
+  leafletProxy("map") %>%
+    clearGroup("heatmap") %>%
+    clearControls() %>%
+    addPolygons(
+      data = data,
         fillColor = ~pal(value),
-        color = "#BDBDC3",
-        weight = 1,
-        fillOpacity = 0.7,
-        label = ~paste0(lga_name, ": ", round(value, 2)),
-        highlightOptions = highlightOptions(
-          color = "white", weight = 2,
-          bringToFront = TRUE
-        ),
-        group = "heatmap"
-      ) %>%
-      addLegend(
-        pal = pal,
+      color = "#BDBDC3",
+      weight = 1,
+      fillOpacity = 0.7,
+      label = ~paste0(lga_name, ": ", round(value, 2)),
+      layerId = ~lga_name,
+      highlightOptions = highlightOptions(
+        color = "white", weight = 2,
+        bringToFront = TRUE
+      ),
+      group = "heatmap"
+    ) %>%
+    addLegend(
+      pal = pal,
         values = data$value,
         position = "bottomright",
-        title = paste("Average", input$heatmap_datatype),
-        group = "heatmap"
-      )
+      title = title,
+      group = "heatmap"
+    )
   }
-  
+
   # Observe heatmap toggle
   observeEvent(input$heatmap_toggle, {
     if (input$heatmap_toggle) {
@@ -697,7 +714,7 @@ server <- function(input, output, session) {
         clearControls()
     }
   })
-  
+
   # Automatically update heatmap when inputs change, but only if heatmap is active
   observe({
     req(heatmap_active())  # Only proceed if the heatmap is active
