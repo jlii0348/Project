@@ -167,7 +167,6 @@ server <- function(input, output, session) {
                               year, month_numeric, city_name)
     
     max_date <- dbGetQuery(db, max_date_query)$max_date
-    print(max_date)
     
     # Return a sequence from 1 to max_date (e.g., 1:31 for January)
     return (list(days = 1:max_date, max_date = max_date))
@@ -306,7 +305,8 @@ server <- function(input, output, session) {
         compare_cities <- input$city_compare
         req(input$start_year)
         days_in_month <- get_days_in_month(city_name, as.numeric(input$start_month), as.numeric(input$start_year))$days
-        updateSelectInput(session, "start_day", choices = days_in_month, selected = min(days_in_month))
+        max_date <- get_days_in_month(city_name, as.numeric(input$start_month), as.numeric(input$start_year))$max_date
+        updateSelectInput(session, "start_day", choices = days_in_month, selected = max_date)
         updateSelectInput(session, "end_year", 
                           choices = input$start_year:max_year, 
                           selected = max(input$start_year, input$end_year))  # Retain end_year if valid
@@ -327,7 +327,8 @@ server <- function(input, output, session) {
           updateSelectInput(session, "end_month", choices = 1:12)
         }
         days_in_month <- get_days_in_month(city_name, as.numeric(input$start_month), as.numeric(input$start_year))$days
-        updateSelectInput(session, "start_day", choices = days_in_month, selected = min(days_in_month))
+        max_date <- get_days_in_month(city_name, as.numeric(input$start_month), as.numeric(input$start_year))$max_date
+        updateSelectInput(session, "start_day", choices = days_in_month, selected = max_date)
         handle_city_comparison(city_name,compare_cities)
       }) 
       
@@ -335,13 +336,16 @@ server <- function(input, output, session) {
       # Ensure the end day is not earlier than the start day
       if (input$start_year == input$end_year && input$start_month == input$end_month) {
         # If the end day is earlier than the start day, reset the end day to the start day
-        days_in_month <- get_days_in_month(city_name, input$start_month, input$start_year)$days
-        input <- as.numeric(input$start_day)+1
-        updateSelectInput(session, "end_day", choices = input:max(days_in_month), selected = input)
+        max_date <- get_days_in_month(city_name, as.numeric(input$start_month), as.numeric(input$start_year))$max_date
+        dates_seq <- seq(input_start_day, max_date, by = 1)
+        input <- as.numeric(input$start_day)
+        updateSelectInput(session, "end_day", choices = dates_seq, selected = max_date)
       } else {
         # Otherwise, update the end day choices normally
         days_in_month <- get_days_in_month(city_name, input$end_month, input$end_year)$days
-        updateSelectInput(session, "end_day", choices = 1:days_in_month, selected = input$start_day)
+        max_date <- get_days_in_month(city_name, input$end_month, input$end_year)$max_date
+        input <- as.numeric(input$start_day)
+        updateSelectInput(session, "end_day", choices = seq(1, max_date, by=1), selected = max_date)
       }
     })
 
@@ -351,7 +355,8 @@ server <- function(input, output, session) {
         compare_cities <- input$city_compare
         req(input$end_year)  # Ensure end_year is available
         days_in_month <- get_days_in_month(city_name, as.numeric(input$end_month), as.numeric(input$end_year))$days
-        updateSelectInput(session, "end_day", choices = days_in_month, selected = max(days_in_month))
+        max_date <- get_days_in_month(city_name, input$end_month, input$end_year)$max_date
+        updateSelectInput(session, "end_day", choices = days_in_month, selected = max_date)
         handle_city_comparison(city_name,compare_cities)
       })
       
@@ -361,28 +366,96 @@ server <- function(input, output, session) {
         compare_cities <- input$city_compare
         req(input$end_month)  # Ensure end_month is available
         days_in_month <- get_days_in_month(city_name, as.numeric(input$end_month), as.numeric(input$end_year))$days
-        updateSelectInput(session, "end_day", choices = days_in_month, selected = max(days_in_month))
+        max_date <- get_days_in_month(city_name, input$end_month, input$end_year)$max_date
+        updateSelectInput(session, "end_day", choices = days_in_month, selected = max_date)
         handle_city_comparison(city_name,compare_cities)
       })
       
       # Show the mini window
       shinyjs::show("mini-window")
       
-      # Dynamically generate the UI for adding additional cities to compare
-      output$comparison_ui <- renderUI({
-        tagList(
+    # Dynamically generate the UI for adding additional cities to compare and the forecast button
+    output$comparison_ui <- renderUI({
+      tagList(
+        div(
+          style = "display: flex; gap: 10px; align-items: center; margin-bottom: 20px;", # Adjust margin to move the button down
+
+          # Compare with other cities dropdown
           selectizeInput("city_compare",
-                         "Compare with other cities:", 
-                         choices = cities$lga_name, 
-                         multiple = TRUE, 
-                         selected = NULL, 
-                         options = list(
-                           placeholder = 'Select cities to compare',
-                           plugins = list('remove_button')  # Enables the small cross to remove cities
-                         ))
-        )
-      })
-    }
+                        "Compare with other cities:", 
+                        choices = cities$lga_name, 
+                        multiple = TRUE, 
+                        selected = NULL, 
+                        options = list(
+                          placeholder = 'Select cities to compare',
+                          plugins = list('remove_button')  # Enables the small cross to remove cities
+                        ))
+        ),
+
+        div(
+          style = "margin-bottom: 15px;",  # Extra margin to move forecast button down
+          # Forecast button
+          actionButton(
+            "forecast_btn", 
+            "Show Forecasted Data", 
+            class = if (input$data_frequency == "yearly") "" else "disabled",
+            title = if (input$data_frequency == "yearly") "" else "The date frequency needs to be set to 'yearly' to enable forecasting"
+          )
+        ),
+
+        # Placeholder for forecast year dropdown (will be shown when the forecast button is clicked)
+        uiOutput("forecast_year_ui")
+      )
+    })
+
+    # Observe data frequency change
+    observeEvent(input$data_frequency, {
+      if (input$data_frequency == "yearly") {
+        # Enable the button and hide the tooltip
+        shinyjs::enable("forecast_btn")
+        shinyjs::runjs("$('#tooltip-forecast').hide();")
+      } else {
+        # Disable the button and attach hover to the button container
+        shinyjs::disable("forecast_btn")
+        
+        
+        # Clear the forecast year UI if not yearly
+        output$forecast_year_ui <- renderUI(NULL)
+      }
+    })
+
+    # Separate observeEvent for forecast button click, but only if the data frequency is yearly
+    observeEvent(input$forecast_btn, {
+      if (input$data_frequency == "yearly") {
+        output$forecast_year_ui <- renderUI({
+          div(
+            style = "width: 150px;",  # Make the dropdown shorter in width
+            selectInput(
+              "forecast_year", 
+              "Select Forecast Year:", 
+              choices = 2025:2080, 
+              selected = 2025,
+              width = '100%'  # Ensures the dropdown fits the width
+            )
+          )
+        })
+      }
+    })
+
+    # Ensure that the button is disabled if the frequency is not yearly
+    observeEvent(input$data_frequency,{
+      if (input$data_frequency != "yearly") {
+        shinyjs::disable("forecast_btn")  # Ensure the button remains disabled if not yearly
+        shinyjs::runjs("
+          $('#forecast_btn_container').hover(function() {
+            $('#tooltip-forecast').show();
+          }, function() {
+            $('#tooltip-forecast').hide();
+          });
+        ")
+      }
+    })
+   }
   }
   
   index_graph <- reactiveVal(0)
