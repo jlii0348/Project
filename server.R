@@ -94,7 +94,7 @@ server <- function(input, output, session) {
       handle_city_selection(city_name)
     }
   })
-  
+
   get_max_date <- function(city_name) {
     max_year_query <- sprintf("
     SELECT MAX(YEAR(date)) as max_year
@@ -171,7 +171,7 @@ server <- function(input, output, session) {
     # Return a sequence from 1 to max_date (e.g., 1:31 for January)
     return (list(days = 1:max_date, max_date = max_date))
   }
-  
+
   # Function to handle city selection and update the map
   handle_city_selection <- function(city_name) {
     city_data <- cities[cities$lga_name == city_name, ]
@@ -374,13 +374,16 @@ server <- function(input, output, session) {
       # Show the mini window
       shinyjs::show("mini-window")
       
-    # Dynamically generate the UI for adding additional cities to compare and the forecast button
+        # Load shinyjs in the UI
+    useShinyjs()
+
+    # UI for comparison and forecast button
     output$comparison_ui <- renderUI({
       tagList(
         div(
-          style = "display: flex; gap: 10px; align-items: center; margin-bottom: 20px;", # Adjust margin to move the button down
+          style = "display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;",
 
-          # Compare with other cities dropdown
+          # Compare with other cities dropdown (set width to 100%)
           selectizeInput("city_compare",
                         "Compare with other cities:", 
                         choices = cities$lga_name, 
@@ -389,72 +392,64 @@ server <- function(input, output, session) {
                         options = list(
                           placeholder = 'Select cities to compare',
                           plugins = list('remove_button')  # Enables the small cross to remove cities
-                        ))
-        ),
+                        ),
+                        width = "65%"),  # Set width to 100%
 
-        div(
-          style = "margin-bottom: 15px;",  # Extra margin to move forecast button down
-          # Forecast button
-          actionButton(
-            "forecast_btn", 
-            "Show Forecasted Data", 
-            class = if (input$data_frequency == "yearly") "" else "disabled",
-            title = if (input$data_frequency == "yearly") "" else "The date frequency needs to be set to 'yearly' to enable forecasting"
+          # Forecast button with the same width (100%) and tooltip handling
+          div(
+            style = "position: relative; width: 100%;",
+            actionButton(
+              "forecast_btn", 
+              "Show Forecasted Data", 
+              class = if (input$data_frequency == "yearly") "" else "disabled",
+              style = "width: 65%;",
+              title = if (input$data_frequency == "yearly") "" else "The date frequency needs to be set to 'yearly' to enable forecasting"
+            ),
+            # Add a hidden tooltip div to display the message when disabled
+            conditionalPanel(
+              condition = "input.data_frequency != 'yearly'",
+              div(
+                id = "tooltip",
+                style = "position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; padding: 5px; border-radius: 5px; font-size: 12px; display: none;",
+                "The date frequency needs to be set to 'Yearly' to enable forecasting"
+              )
+            )
           )
         ),
-
-        # Placeholder for forecast year dropdown (will be shown when the forecast button is clicked)
-        uiOutput("forecast_year_ui")
+        
+        # Forecast year dropdown (shown only when button is clicked and frequency is "yearly")
+        conditionalPanel(
+          condition = "input.forecast_btn != 0 && input.data_frequency == 'yearly'",
+          selectInput(
+            "forecast_year", 
+            "Select Forecast Year:", 
+            choices = 2025:2080, 
+            selected = 2025,
+            width = "65%"  # Set the dropdown width to 100% as well
+          )
+        )
       )
     })
 
-    # Observe data frequency change
+    # jQuery code to show the tooltip when hovering over the disabled button
+    shinyjs::runjs("
+      $(document).on('mouseenter', '#forecast_btn.disabled', function() {
+        $('#tooltip').show();
+      });
+      $(document).on('mouseleave', '#forecast_btn.disabled', function() {
+        $('#tooltip').hide();
+      });
+    ")
+
+    # Observe the data frequency and disable the forecast button accordingly
     observeEvent(input$data_frequency, {
       if (input$data_frequency == "yearly") {
-        # Enable the button and hide the tooltip
-        shinyjs::enable("forecast_btn")
-        shinyjs::runjs("$('#tooltip-forecast').hide();")
+        shinyjs::enable("forecast_btn")  # Enable forecast button
       } else {
-        # Disable the button and attach hover to the button container
-        shinyjs::disable("forecast_btn")
-        
-        
-        # Clear the forecast year UI if not yearly
-        output$forecast_year_ui <- renderUI(NULL)
+        shinyjs::disable("forecast_btn")  # Disable forecast button
       }
     })
 
-    # Separate observeEvent for forecast button click, but only if the data frequency is yearly
-    observeEvent(input$forecast_btn, {
-      if (input$data_frequency == "yearly") {
-        output$forecast_year_ui <- renderUI({
-          div(
-            style = "width: 150px;",  # Make the dropdown shorter in width
-            selectInput(
-              "forecast_year", 
-              "Select Forecast Year:", 
-              choices = 2025:2080, 
-              selected = 2025,
-              width = '100%'  # Ensures the dropdown fits the width
-            )
-          )
-        })
-      }
-    })
-
-    # Ensure that the button is disabled if the frequency is not yearly
-    observeEvent(input$data_frequency,{
-      if (input$data_frequency != "yearly") {
-        shinyjs::disable("forecast_btn")  # Ensure the button remains disabled if not yearly
-        shinyjs::runjs("
-          $('#forecast_btn_container').hover(function() {
-            $('#tooltip-forecast').show();
-          }, function() {
-            $('#tooltip-forecast').hide();
-          });
-        ")
-      }
-    })
    }
   }
   
@@ -697,9 +692,9 @@ server <- function(input, output, session) {
       clearGroup("highlighted_city")
   })
   
-  # Reactive value to track the state of the heatmap toggle
+   # Reactive value to track the state of the heatmap toggle
   heatmap_active <- reactiveVal(FALSE)
-
+  
   # Reactive data for heatmap based on user inputs
   filtered_data <- reactive({
     req(heatmap_active())  # Ensure the heatmap is toggled on
@@ -726,19 +721,19 @@ server <- function(input, output, session) {
     result <- left_join(cities, df, by = c("lga_name" = "location"))
     return(result)
   })
-
+  
   # Function to update the heatmap and legend
   update_heatmap <- function() {
-
-    if(input$heatmap_datatype == "temperature_max"){
-      title = "Average Max Temperature"
-    } else if (input$heatmap_datatype == "temperature_min"){
-      title = "Average Min Temperature"
-    } else{
-      title = "Average Rainfall"
-    }
-
     data <- filtered_data()
+
+    if (input$heatmap_datatype == "temperature_max") {
+    title <- "Average Max Temperature"
+  } else if (input$heatmap_datatype == "temperature_min") {
+    title <- "Average Min Temperature"
+  } else {
+    title <- "Average Rainfall"
+  }
+  
     
     if (nrow(data) == 0 || all(is.na(data$value))) {
       showNotification("No data available for the selected month and year.", type = "warning")
@@ -746,55 +741,69 @@ server <- function(input, output, session) {
     }
     
     pal <- colorNumeric("viridis", domain = data$value, na.color = "transparent")
+    
+    leafletProxy("map") %>%
+      clearGroup("heatmap") %>%
+      clearControls() %>%
+      addPolygons(
+        data = data,
+        fillColor = ~pal(value),
+        color = "#BDBDC3",
+        weight = 1,
+        fillOpacity = 0.7,
+        label = ~paste0(lga_name, ": ", round(value, 2)),
+        layerId = ~lga_name,
+        highlightOptions = highlightOptions(
+          color = "white", weight = 2,
+          bringToFront = TRUE
+        ),
+        group = "heatmap"
+      ) %>%
+      addLegend(
+        pal = pal,
+        values = data$value,
+        position = "bottomright",
+        title = title,
+        group = "heatmap"
+      )
+  }
   
+  # Function to restore the original map with clickable polygons
+restore_original_map <- function() {
   leafletProxy("map") %>%
     clearGroup("heatmap") %>%
     clearControls() %>%
     addPolygons(
-      data = data,
-        fillColor = ~pal(value),
-      color = "#BDBDC3",
+      data = cities,  # Use original data (cities)
+      color = "lightblue",
       weight = 1,
-      fillOpacity = 0.7,
-      label = ~paste0(lga_name, ": ", round(value, 2)),
-      layerId = ~lga_name,
+      fillOpacity = 0.5,
+      label = ~lga_name,
+      layerId = ~lga_name,  # Restore the layerId for click functionality
       highlightOptions = highlightOptions(
-        color = "white", weight = 2,
-        bringToFront = TRUE
-      ),
-      group = "heatmap"
-    ) %>%
-    addLegend(
-      pal = pal,
-        values = data$value,
-        position = "bottomright",
-      title = title,
-      group = "heatmap"
+        color = "white", weight = 2, bringToFront = TRUE
+      )
     )
+}
+
+# Observe heatmap toggle
+observeEvent(input$heatmap_toggle, {
+  if (input$heatmap_toggle) {
+    heatmap_active(TRUE)  # Activate heatmap functionality
+    update_heatmap()  # Initial heatmap update when toggled on
+  } else {
+    heatmap_active(FALSE)  # Deactivate heatmap functionality
+    restore_original_map()  # Restore the original map with click functionality
   }
+})
 
-  # Observe heatmap toggle
-  observeEvent(input$heatmap_toggle, {
-    if (input$heatmap_toggle) {
-      heatmap_active(TRUE)  # Activate heatmap functionality
-      update_heatmap()  # Initial heatmap update when toggled on
-    } else {
-      heatmap_active(FALSE)  # Deactivate heatmap functionality
-      
-      # Clear the heatmap and legend when toggled off
-      leafletProxy("map") %>%
-        clearGroup("heatmap") %>%
-        clearControls()
-    }
+# Automatically update heatmap when inputs change, but only if heatmap is active
+observe({
+  req(heatmap_active())  # Only proceed if the heatmap is active
+  
+  observeEvent(c(input$heatmap_month, input$heatmap_year, input$heatmap_datatype), {
+    update_heatmap()
   })
-
-  # Automatically update heatmap when inputs change, but only if heatmap is active
-  observe({
-    req(heatmap_active())  # Only proceed if the heatmap is active
-    
-    observeEvent(c(input$heatmap_month, input$heatmap_year, input$heatmap_datatype), {
-      update_heatmap()
-    })
-  })
+})
 }
 

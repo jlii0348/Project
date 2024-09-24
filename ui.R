@@ -86,7 +86,7 @@ ui <- fluidPage(
         top: 100%;
         left: 50%;
         transform: translate(-50%, -5%);
-        width: 600px;
+        width: 700px;
         background-color: white;
         padding: 10px;
         box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
@@ -154,7 +154,7 @@ ui <- fluidPage(
       ),
       div(
         class = "heatmap-toggle-container",
-        switchInput(inputId = "heatmap_toggle", label = "Heatmap", onLabel = "Show", offLabel = "Hide")
+        switchInput(inputId = "heatmap_toggle", label = "Heatmap", onLabel = "Hide", offLabel = "Show")
       )
     )
   ),
