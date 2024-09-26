@@ -146,10 +146,10 @@ ui <- fluidPage(
       div(
         class = "date-input-container",
         selectInput("heatmap_month", NULL,
-                    choices = month.name, selected = month.name[1]
+                    choices = month.name[1:9], selected = 8
         ),
         selectInput("heatmap_year", NULL,
-                    choices = as.character(2020:2025), selected = format(Sys.Date(), "%Y")
+                    choices = 2020:2024, selected =2024
         )
       ),
       div(
