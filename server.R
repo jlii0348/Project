@@ -12,16 +12,22 @@ if (!require(dplyr)) install.packages("dplyr", repos = "http://cran.us.r-project
 cities <- st_read("cities_map.geojson")
 
 # connect to database
-# db <- dbConnect(
-#   RMySQL::MySQL(),
-#   host = "localhost",
-#   user = "root",
-#   password = "FIT3161_3163_Proj08", # replace with Ur passwords
-#   dbname = "FIT3161_3163_Proj08"
-# )
+db <- dbConnect(
+  RMySQL::MySQL(),
+  host = "localhost",
+  user = "root",
+  password = "FIT3161_3163_Proj08", # replace with Ur passwords
+  dbname = "FIT3161_3163_Proj08"
+)
 
-db <- dbConnect(RMySQL::MySQL(), dbname = "FIT3161_3163_Proj08", host = "3.107.95.104", 
-                  username = "ds_08", password = "ds_08")
+# db <- dbConnect(RMySQL::MySQL(), dbname = "FIT3161_3163_Proj08", host = "3.27.199.97", 
+#                   username = "ds_08", password = "ds_08")
+# print("hello")
+# query <- paste("SELECT location from daily_weather where YEAR(date) = 2024")
+
+# result <- dbGetQuery(db, query)
+
+# print(result)
 
 # Defining Server Logic
 server <- function(input, output, session) {
@@ -30,6 +36,8 @@ server <- function(input, output, session) {
   latest <- reactiveVal(NULL)
   change_freq <- reactiveVal(0)
   fixed <- reactiveVal(0)
+  first <- reactiveVal(0)
+  min_year <- reactiveVal(2021) ## NEED TO CHANGE
   # Show welcome popup
   shinyalert(
     title = "Welcome to Australian Weather Visualisation!",
@@ -188,7 +196,7 @@ server <- function(input, output, session) {
           group = "highlighted_city"  # Assignment to specific groups
         )
 
-      min_year <- 2014
+      min_year <- min_year()
       max_year <- 2024
       
       # Get the max month and day for the maximum year
@@ -348,15 +356,7 @@ server <- function(input, output, session) {
 
    }
   }
-    # Observe changes in data type and re-run the comparison
-    # observe({
-    # observeEvent(c(input$data_type_line, input$data_frequency),{
-    # city_name <- selected_city()  # Get the selected city from the reactive variable
-    # compare_cities <- input$city_compare
-    # if (!is.null(city_name) && city_name != "") {
-    #     handle_city_comparison(city_name, compare_cities)
-    # }
-    # })})
+
     observeEvent(input$data_frequency, {
     city_name <- selected_city()  # Get the selected city from the reactive variable
     compare_cities <- input$city_compare
@@ -383,124 +383,158 @@ server <- function(input, output, session) {
         handle_city_comparison(city_name, compare_cities)
     }})
 
-
     observe({
     observeEvent(c(input$start_year, input$start_month, input$start_day, 
                    input$end_year, input$end_month, input$end_day), {
-    city_name <- selected_city()  # Get the selected city from the reactive variable
-    compare_cities <- input$city_compare
-    latest_data <- latest()  # Get the latest data for comparison
-    change_frequency <- change_freq()
-    if(change_frequency == 1){change_freq(0)}
-    else{
-    # Helper function to get days and max date for a month/year
-    get_days_and_update <- function(month, year, input_day, select_id) {
-        days_data <- get_days_in_month(as.numeric(month), as.numeric(year), latest_data) 
-        updateSelectInput(session, select_id, choices = days_data$days, selected = min(as.numeric(input_day), days_data$max_date))
-    }
-    
-    # Update end_year based on start_year
-    updateSelectInput(session, "end_year", choices = as.numeric(input$start_year):latest_data$year, 
-                      selected = min(as.numeric(input$end_year), latest_data$year))
+        
+      city_name <- selected_city()  # Get the selected city from the reactive variable
+      compare_cities <- input$city_compare
+      latest_data <- latest()  # Get the latest data for comparison
 
-    ### Block for Monthly Frequency ###
-    if (input$data_frequency == "monthly" || input$data_frequency == "daily") {
+      # Ensure year values are numeric before comparison
+      start_year <- as.numeric(input$start_year)
+      end_year <- as.numeric(input$end_year)
+      min_year <- min_year()
+
+      # Check if start_year is after end_year
+      if (!is.na(start_year) && !is.na(end_year) && start_year > end_year) {
+          showNotification("Start year cannot be after end year.", type = "error", duration = 5, closeButton = TRUE, id = "centered-notification")
+          if (end_year == min_year) {
+              updateSelectInput(session, "end_year", choices = start_year:latest_data$year, selected = min(start_year + 1, latest_data$year))
+          } else {
+              updateSelectInput(session, "start_year", selected = end_year - 1)
+          }
+      }
+
+      # Update end_year based on start_year
+      if (!is.na(start_year)) {
+          updateSelectInput(session, "end_year", choices = start_year:latest_data$year, selected = min(end_year, latest_data$year))
+      }
+
+      ### Block for Monthly Frequency ###
+      start_month <- as.numeric(input$start_month)
+      end_month <- as.numeric(input$end_month)
+      
+     if (input$data_frequency == "monthly" || input$data_frequency == "daily") {
+    if (start_year == end_year && start_month > end_month) {
+        print("wrong")
+        print(start_year)
+        print(end_year)
+        showNotification("Start month cannot be after end month.", type = "error", duration = 5, closeButton = TRUE, id = "centered-notification")
+        
+        # Define the maximum month available
+        max_month <- if (start_year == as.numeric(latest_data$year)) latest_data$month else 12
+        
+        # Handle year-end transitions and incorrect month order
+        if (start_month == 12 && end_month == 1) {
+            # Handle December to January transition
+            updateSelectInput(session, "start_month", choices = 1:max_month, selected = 1)
+            updateSelectInput(session, "end_month", choices = start_month:max_month, selected = 12)
+        } else if (end_month == 1) {
+            # If end_month is January, adjust it based on start_month
+            updateSelectInput(session, "end_month", choices = start_month:max_month, selected = min(start_month + 1, max_month))
+        } else {
+            # General case: adjust start_month to be just before end_month
+            updateSelectInput(session, "start_month", choices = 1:max_month, selected = end_month - 1)
+        }
+    } else {
+        # Regular logic when the start year is the latest year
         if (as.numeric(input$start_year) == as.numeric(latest_data$year)) {
-            # If the start year is the latest year, limit the start_month to the latest month
+            # Limit the start_month to the latest available month for the latest year
             updateSelectInput(session, "start_month", 
                               choices = 1:latest_data$month, 
                               selected = min(as.numeric(input$start_month), latest_data$month))
             
-            # If the start year is also the end year, limit the end_month similarly
+            # Limit the end_month similarly if the start year is also the end year
             updateSelectInput(session, "end_month", 
                               choices = as.numeric(input$start_month):latest_data$month, 
                               selected = min(as.numeric(input$end_month), latest_data$month))
         } else {
-            # If the start year is not the latest year, proceed with regular logic for the end_month
+            # If start year is not the latest year, allow all months for the start_month
+            updateSelectInput(session, "start_month", choices = 1:12, selected = as.numeric(input$start_month))
+            
+            # If the end year is the latest year, limit end_month to the latest available month
             if (as.numeric(input$end_year) == as.numeric(latest_data$year)) {
-                # If the end year is the latest year, limit end_month to the current latest month
                 updateSelectInput(session, "end_month", 
-                                  choices = as.numeric(input$start_month):latest_data$month, 
+                                  choices = 1:latest_data$month, 
                                   selected = min(as.numeric(input$end_month), latest_data$month))
             } else {
-                # If not the latest year, allow selection from the full range of months
+                # If start year is equal to end year, allow valid month range
                 if (as.numeric(input$start_year) == as.numeric(input$end_year)) {
                     updateSelectInput(session, "end_month", 
                                       choices = as.numeric(input$start_month):12, 
                                       selected = max(as.numeric(input$start_month), as.numeric(input$end_month)))
                 } else {
-                    updateSelectInput(session, "end_month", choices = 1:12)
+                    # If start and end years are different, allow full range of months
+                    updateSelectInput(session, "end_month", choices = 1:12, selected = as.numeric(input$end_month))
                 }
             }
-            # Handle the case when the end month is December (12), increment to the next year
-            if (as.numeric(input$end_month) == 12 && as.numeric(input$end_year) < latest_data$year) {
-                updateSelectInput(session, "end_year", selected = as.numeric(input$end_year) + 1)
-                updateSelectInput(session, "end_month", selected = 1)  # Set month to January of the next year
-            }
         }
     }
+}
 
-    ### Block for Daily Frequency ###
-    if (input$data_frequency == "daily") {
-        # Get the maximum allowed end year (start_year + 2)
-        max_end_year <- as.numeric(input$start_year) + 2
-        # Adjust the end year to not exceed the maximum of (start_year + 2)
-        if (input$end_year > max_end_year){
-        updateSelectInput(session, "end_year", 
-                          choices = input$start_year:min(max_end_year, latest_data$year), 
-                          selected = min(max_end_year, latest_data$year))}
-        else{ updateSelectInput(session, "end_year", choices = as.numeric(input$start_year):max_end_year, 
-                      selected = min(as.numeric(input$end_year), latest_data$year))}
+        ### Block for Daily Frequency ###
+        if (input$data_frequency == "daily") {
+            start_day <- as.numeric(input$start_day)
+            end_day <- as.numeric(input$end_day)
+            
+            # Get the number of days for the given start and end months/years
+            start_data <- get_days_in_month(start_month, start_year, latest_data)
+            end_data <- get_days_in_month(end_month, end_year, latest_data)
+            max_start_day <- start_data$max_date
+            max_end_day <- end_data$max_date
+            
+            # Ensure start_day and end_day are valid within the respective months
+            if (!is.na(start_day) && !is.na(end_day) && start_year == end_year && start_month == end_month && start_day > end_day) {
+                showNotification("Start day cannot be after end day.", type = "error", duration = 5, closeButton = TRUE, id = "centered-notification")
+                
+                # Handle case where start_day is the last day of the month and end_day is the first day
+                if (start_day == max_start_day && end_day == 1) {
+                    updateSelectInput(session, "start_day", choices = 1:max_start_day, selected = 1)
+                    updateSelectInput(session, "end_day", choices = 1:max_start_day, selected = max_start_day)
+                } else if (end_day == 1) {
+                    updateSelectInput(session, "end_day", choices = start_day:max_start_day, selected = min(start_day + 1, max_start_day))
+                } else {
+                    updateSelectInput(session, "start_day", choices = 1:end_day, selected = end_day - 1)
+                }
+            } else {
+                # Ensure end year doesn't exceed start_year + 1
+                max_end_year <- start_year + 1
+                if (!is.na(end_year) && end_year > max_end_year) {
+                    showNotification("Maximum daily data range is 1 year.", type = "error")
+                    updateSelectInput(session, "end_year", choices = start_year:latest_data$year, selected = min(max_end_year, latest_data$year))
+                } else {
+                    updateSelectInput(session, "end_year", choices = start_year:max_end_year, selected = min(end_year, latest_data$year))
+                }
 
-        # Update end_month if the end_year has been adjusted
-        if (as.numeric(input$end_year) == max_end_year && as.numeric(input$end_month) > input$start_month) {
-            updateSelectInput(session, "end_month", selected = input$start_month)
+                # Ensure the end_month is not before the start_month if end_year is adjusted
+                if (end_year == max_end_year && end_month > start_month) {
+                    updateSelectInput(session, "end_month", selected = start_month)
+                }
+
+                # Ensure the start and end day selections are valid within the start and end months
+                updateSelectInput(session, "start_day", choices = start_data$days, selected = min(start_day, max_start_day))
+                if(start_year == end_year && start_month == end_month){
+                  updateSelectInput(session, "end_day", choices = start_day:max_end_day, selected = min(end_day, max_end_day))
+                } else{
+                  updateSelectInput(session, "end_day", choices = 1:max_end_day, selected = min(end_day, max_end_day))
+                }
+                
+            }
         }
         
-        # Ensure the start day and max date for the start month/year are correct
-        start_data <- get_days_in_month(as.numeric(input$start_month), as.numeric(input$start_year), latest_data)
-        updateSelectInput(session, "start_day", choices = start_data$days, selected = min(as.numeric(input$start_day), start_data$max_date))
-
-        # Logic to handle when the start day is the last day of the month
-        if (as.numeric(input$start_year) == as.numeric(input$end_year) && as.numeric(input$start_month) == as.numeric(input$end_month)) {
-            # If start day is the last day of the month, increment the end month
-            if (as.numeric(input$start_day) == start_data$max_date) {
-                if (as.numeric(input$start_month) < 12 || as.numeric(input$start_year) < as.numeric(latest_data$year)) {
-                    # Increment the end month if it's less than the latest month in the current year
-                    new_end_month <- as.numeric(input$start_month) + 1
-                    
-                    # Handle increment for the next year
-                    if (new_end_month > 12) {
-                        new_end_month <- 1
-                        updateSelectInput(session, "end_year", selected = as.numeric(input$start_year) + 1)
-                    }
-
-                    # Update the end month and set the end day to the first day of the next month
-                    updateSelectInput(session, "end_month", choices = new_end_month:12, selected = new_end_month)
-                    end_data <- get_days_in_month(new_end_month, as.numeric(input$end_year), latest_data)
-                    updateSelectInput(session, "end_day", choices = 1:end_data$max_date, selected = 1)
-                } 
-            } else {
-                # Normal case: update end day sequence within the same month
-                dates_seq <- seq(as.numeric(input$start_day), start_data$max_date, by = 1)
-                updateSelectInput(session, "end_day", choices = dates_seq, selected = min(as.numeric(input$end_day), start_data$max_date))
-            }
+        # Change frequency check
+        if (change_freq() == 1) {
+            change_freq(0)
         } else {
-            # Update end day normally for different months/years
-            get_days_and_update(input$end_month, input$end_year, input$end_day, "end_day")
+            if (fixed() != 0) {
+                fixed(0)
+            } else {
+                handle_city_comparison(city_name, compare_cities)
+            }
         }
-    } 
-    print("date input")
-    # Call handle_city_comparison only once after all input processing
-    fix <- fixed()
-    if (fix != 0) {
-    fixed(0)}
-    else{
-    handle_city_comparison(city_name, compare_cities)
-    
-    }
-    }
-})})
+    })
+})
 
     index_graph <- reactiveVal(0)
     initial_width <- reactiveVal(NULL)
@@ -552,10 +586,10 @@ server <- function(input, output, session) {
     end_date <- as.Date(end_date)
 
     # Check if start_date is after end_date and handle accordingly
-    if (start_date > end_date) {
-      showNotification("Start date cannot be after end date.", type = "error", duration = 5, closeButton = TRUE, id = "centered-notification")
-      return(NULL)  # Stop further processing to prevent errors
-    }
+    # if (start_date > end_date) {
+    #   showNotification("Start date cannot be after end date.", type = "error", duration = 5, closeButton = TRUE, id = "centered-notification")
+    #   return(NULL)  # Stop further processing to prevent errors
+    # }
     
     # Determine x-axis labels and tick values based on the frequency
     if (frequency == "daily") {
@@ -637,6 +671,7 @@ server <- function(input, output, session) {
   handle_city_comparison <- function(city_name, compare_cities) {
     print("hello")
     latest_data <- latest()
+    
     # Capture the initial width and plot width on the first run
     if (index_graph() == 0) {
       shinyjs::runjs('
@@ -647,9 +682,8 @@ server <- function(input, output, session) {
       ')
       index_graph(1)  # Set index_graph to 1 after the first initialization
     }
-
     change_frequency <- change_freq()
-
+    
     if (change_frequency == 1){
       if (input$data_frequency == "daily") {
         # Ensure latest_data$year is numeric before using in arithmetic operations
@@ -665,64 +699,164 @@ server <- function(input, output, session) {
         end_date <- sprintf("%s-12-31", as.numeric(latest_data$year))
       }
     }
-    else{
-    if (input$data_frequency == "daily") {
-        # Ensure the year, month, and day are converted to numeric before doing operations
-        start_year <- as.numeric(input$start_year)
-        start_month <- as.numeric(input$start_month)
-        start_day <- as.numeric(input$start_day)
-        
-        end_year <- as.numeric(input$end_year)
-        end_month <- as.numeric(input$end_month)
-        end_day <- as.numeric(input$end_day)
+    else {
+        # Ensure the input values are converted to numeric properly
+min_year <- min_year()
 
-        print("here1")
-        max_start<- get_days_in_month(start_month, start_year, latest_data)$max_date
-        max_end<- get_days_in_month(end_month, end_year, latest_data)$max_date
+if (input$data_frequency == "daily") {
+    # Ensure the year, month, and day are converted to numeric before doing operations
+    start_month <- as.numeric(input$start_month)
+    start_day <- as.numeric(input$start_day)
+    start_year <- as.numeric(input$start_year)
+    
+    end_month <- as.numeric(input$end_month)
+    end_day <- as.numeric(input$end_day)
+    end_year <- as.numeric(input$end_year)
 
-        if(start_day > max_start){
-            start_day <- max_start
+    max_start <- get_days_in_month(start_month, start_year, latest_data)$max_date
+    max_end <- get_days_in_month(end_month, end_year, latest_data)$max_date
+
+    # Logic to handle when start_day is greater than end_day, and start_month == end_month, and start_year == end_year
+    if (start_day > end_day && start_month == end_month && start_year == end_year) {
+        # Case when start_day is the last day of the month and end_day is the first day of the next month
+        if (start_day == max_start && end_day == 1) {
+            start_day <- 1 
+            end_day <- max_end  
+            fixed(1)  # Mark as adjusted
+
+        # Case when end_day is the first day of the month, but start_day is not the last day
+        } else if (end_day == 1) {
+            end_day <- min(latest_data$day, start_day + 1)
             fixed(1)
-        } else if (end_day> max_end){
-            end_day <- max_end
-            print("here3")
+
+        # Normal case: when start_day is greater than end_day
+        } else {
+            start_day <- end_day - 1
             fixed(1)
         }
+    }
 
-        # Format the start date as YYYY-MM-DD
-        start_date <- sprintf("%s-%02d-%02d", start_year, start_month, start_day)
-
-        # Check if the end year exceeds start year + 2, limit to 2 years
-        if (end_year > start_year + 2) {
-            end_date <- sprintf("%s-%02d-%02d", start_year + 2, end_month, end_day)
+    # Handle when start_month is greater than end_month and start_year == end_year
+    else if (start_month > end_month && start_year == end_year) {
+        # Handle the transition from December to January
+        if (start_month == 12 && end_month == 1) {
+            if (latest_data$year == start_year) {
+                new_month <- min(latest_data$month, 2)
+            } else {
+                new_month <- 2
+            }
+            start_month <- 1
+            end_month <- new_month
+            fixed(1)
+        } else if (end_month == 1) {
+            end_month <- min(latest_data$month, start_month + 1)
             fixed(1)
         } else {
-            end_date <- sprintf("%s-%02d-%02d", end_year, end_month, end_day)
+            start_month <- end_month - 1
             fixed(1)
         }
-
-    } else if (input$data_frequency == "monthly") {
-        # Convert to numeric and format as YYYY-MM for monthly
-        start_year <- as.numeric(input$start_year)
-        start_month <- as.numeric(input$start_month)
-        
-        end_year <- as.numeric(input$end_year)
-        end_month <- as.numeric(input$end_month)
-
-        start_date <- sprintf("%s-%02d-01", start_year, start_month)
-        end_date <- sprintf("%s-%02d-01", end_year, end_month)
-
-    } else if (input$data_frequency == "yearly") {
-        # Convert to numeric and format as YYYY for yearly
-        start_year <- as.numeric(input$start_year)
-        end_year <- as.numeric(input$end_year)
-
-        start_date <- sprintf("%s-01-01", start_year)
-        end_date <- sprintf("%s-12-31", end_year)
     }
 
+    # Handle when start_year is greater than end_year
+    else if (start_year > end_year) {
+        if (end_year == min_year) {
+            end_year <- min(latest_data$year, start_year + 1)
+            fixed(1)
+        } else {
+            start_year <- end_year - 1
+            fixed(1)
+        }
     }
+
+    # Ensure the start and end days are valid based on the maximum days of the months
+    if (start_day > max_start) {
+        start_day <- max_start
+        fixed(1)
+    } else if (end_day > max_end) {
+        end_day <- max_end
+        fixed(1)
+    }
+
+    # Format the start date as YYYY-MM-DD
+    start_date <- sprintf("%s-%02d-%02d", start_year, start_month, start_day)
+
+    # Ensure the end year does not exceed start_year + 1
+    if (end_year > start_year + 1) {
+        end_date <- sprintf("%s-%02d-%02d", start_year + 1, end_month, end_day)
+        fixed(1)
+    } else {
+        end_date <- sprintf("%s-%02d-%02d", end_year, end_month, end_day)
+    }
+
+} else if (input$data_frequency == "monthly") {
+    # Convert to numeric and format as YYYY-MM for monthly frequency
+    start_year <- as.numeric(input$start_year)
+    start_month <- as.numeric(input$start_month)
     
+    end_year <- as.numeric(input$end_year)
+    end_month <- as.numeric(input$end_month)
+    first <- first()
+    if (first == 1){
+
+    # Handle the case when the start_month is greater than end_month in the same year
+    if (start_month > end_month && start_year == end_year) {
+        # Handle the year-end transition from December to January
+        if (start_month == 12 && end_month == 1) {
+            if (latest_data$year == start_year) {
+                new_month <- latest_data$month
+            } else {
+                new_month <- 12
+            }
+            start_month <- 1 
+            end_month <- new_month  
+            fixed(1)
+        } else if (end_month == 1) {
+            end_month <- min(latest_data$month, start_month + 1)
+            fixed(1)
+        } else {
+            start_month <- end_month - 1
+            fixed(1)
+        }
+    }
+
+    # Handle the case when start_year is greater than end_year
+    else if (start_year > end_year) {
+        if (end_year == min_year) {
+            end_year <- min(latest_data$year, start_year + 1)
+            fixed(1)
+        } else {
+            start_year <- end_year - 1
+            fixed(1)
+        }
+    } }
+
+    first(1)
+    # Format the start and end dates as YYYY-MM-DD
+    start_date <- sprintf("%s-%02d-01", start_year, start_month)
+    end_date <- sprintf("%s-%02d-01", end_year, end_month)
+
+} else if (input$data_frequency == "yearly") {
+    # Handle yearly frequency
+    start_year <- as.numeric(input$start_year)
+    end_year <- as.numeric(input$end_year)
+
+    # Ensure start_year is not greater than end_year
+    if (start_year > end_year) {
+        if (end_year == min_year) {
+            end_year <- start_year + 1
+            fixed(1)
+        } else {
+            start_year <- end_year - 1
+            fixed(1)
+        }
+    }
+
+    # Format the start and end dates as YYYY-MM-DD
+    start_date <- sprintf("%s-01-01", start_year)
+    end_date <- sprintf("%s-12-31", end_year)
+}
+
+    }     
     group_by_column <- switch(input$data_frequency,
                           "daily" = "DATE(date)",
                           "monthly" = "DATE_FORMAT(date, '%Y-%m')",  # Group by both Year and Month
@@ -936,4 +1070,3 @@ server <- function(input, output, session) {
     })
     })
 }
-
