@@ -38,6 +38,7 @@ server <- function(input, output, session) {
   fixed <- reactiveVal(0)
   first <- reactiveVal(0)
   min_year <- reactiveVal(2021) ## NEED TO CHANGE
+  max_year <- reactiveVal(2024) 
   # Show welcome popup
   shinyalert(
     title = "Welcome to Australian Weather Visualisation!",
@@ -114,7 +115,7 @@ server <- function(input, output, session) {
 
     get_latest_city_data <- function(city_name) {
       
-      max_year <- 2024
+      max_year <- max_year()
       
       # Combined query to get the latest data in one go
       latest_data_query <- sprintf("
@@ -197,7 +198,7 @@ server <- function(input, output, session) {
         )
 
       min_year <- min_year()
-      max_year <- 2024
+      max_year <- max_year()
       
       # Get the max month and day for the maximum year
       newest <- latest()
@@ -362,8 +363,8 @@ server <- function(input, output, session) {
     compare_cities <- input$city_compare
     
     # Set default min and max year (ensure they are valid)
-    min_year <- 2014
-    max_year <- 2024
+    min_year <- min_year()
+    max_year <- max_year()
 
     change_freq(1)
     date_frequency <- input$data_frequency
@@ -536,6 +537,42 @@ server <- function(input, output, session) {
     })
 })
 
+    # Observe changes in start_year and end_year independently
+    # observeEvent(input$start_year, {
+    #   if(first())
+    #     start_year <- as.numeric(input$start_year)
+    #     end_year <- as.numeric(input$end_year)
+        
+    #     max_end_year <- start_year + 1
+    #     latest_data <- latest()
+    #     # If the end_year exceeds start_year + 1, adjust the end_year
+    #     if (!is.na(end_year) && end_year > max_end_year) {
+    #         showNotification("End year cannot exceed start year by more than 1 year.", type = "error")
+    #         updateSelectInput(session, "end_year", choices = start_year:latest_data$year, selected = max_end_year)
+    #     } else {
+    #         updateSelectInput(session, "end_year", choices = start_year:latest_data$year, selected = min(end_year, latest_data$year))
+    #     }
+    # })
+
+    # observeEvent(input$end_year, {
+    #     start_year <- as.numeric(input$start_year)
+    #     end_year <- as.numeric(input$end_year)
+        
+    #     min_start_year <- end_year - 1
+    #     latest_data <- latest()
+    #     # If the start_year is more than 1 year behind the end_year, adjust the start_year
+    #     if (!is.na(start_year) && start_year < min_start_year) {
+    #         showNotification("Start year cannot be more than 1 year before end year.", type = "error")
+    #         updateSelectInput(session, "start_year", choices = min_year():end_year, selected = min_start_year)
+    #     } else {
+    #         updateSelectInput(session, "start_year", choices = min_year():end_year, selected = start_year)
+    #     }
+
+    #     if(input$start_month > end_month ){
+    #       updateSelectInput(session, "start_month", selected = input$end_month)
+    #     }
+    # })
+
     index_graph <- reactiveVal(0)
     initial_width <- reactiveVal(NULL)
     plot_width <- reactiveVal(NULL)
@@ -702,6 +739,7 @@ server <- function(input, output, session) {
     else {
         # Ensure the input values are converted to numeric properly
 min_year <- min_year()
+max_year <- max_year
 
 if (input$data_frequency == "daily") {
     # Ensure the year, month, and day are converted to numeric before doing operations
@@ -740,6 +778,7 @@ if (input$data_frequency == "daily") {
     else if (start_month > end_month && start_year == end_year) {
         # Handle the transition from December to January
         if (start_month == 12 && end_month == 1) {
+          print("herE")
             if (latest_data$year == start_year) {
                 new_month <- min(latest_data$month, 2)
             } else {
@@ -755,6 +794,8 @@ if (input$data_frequency == "daily") {
             start_month <- end_month - 1
             fixed(1)
         }
+        end_start <- get_days_in_month(start_month, start_year, latest_data)$max_date
+        end_day <- get_days_in_month(end_month, end_year, latest_data)$max_date
     }
 
     # Handle when start_year is greater than end_year
@@ -762,7 +803,7 @@ if (input$data_frequency == "daily") {
         if (end_year == min_year) {
             end_year <- min(latest_data$year, start_year + 1)
             fixed(1)
-        } else {
+        } else{
             start_year <- end_year - 1
             fixed(1)
         }
