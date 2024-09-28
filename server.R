@@ -402,8 +402,10 @@ server <- function(input, output, session) {
           showNotification("Start year cannot be after end year.", type = "error", duration = 5, closeButton = TRUE, id = "centered-notification")
           if (end_year == min_year) {
               updateSelectInput(session, "end_year", choices = start_year:latest_data$year, selected = min(start_year + 1, latest_data$year))
-          } else {
-              updateSelectInput(session, "start_year", selected = end_year - 1)
+          } else if (start_year == latest_data$year){
+            updateSelectInput(session, "end_year", selected = start_year)
+          }else {
+              updateSelectInput(session, "end_year", selected = start_year + 1)
           }
       }
 
@@ -431,12 +433,9 @@ server <- function(input, output, session) {
             # Handle December to January transition
             updateSelectInput(session, "start_month", choices = 1:max_month, selected = 1)
             updateSelectInput(session, "end_month", choices = start_month:max_month, selected = 12)
-        } else if (end_month == 1) {
+        } else {
             # If end_month is January, adjust it based on start_month
             updateSelectInput(session, "end_month", choices = start_month:max_month, selected = min(start_month + 1, max_month))
-        } else {
-            # General case: adjust start_month to be just before end_month
-            updateSelectInput(session, "start_month", choices = 1:max_month, selected = end_month - 1)
         }
     } else {
         # Regular logic when the start year is the latest year
@@ -493,10 +492,8 @@ server <- function(input, output, session) {
                 if (start_day == max_start_day && end_day == 1) {
                     updateSelectInput(session, "start_day", choices = 1:max_start_day, selected = 1)
                     updateSelectInput(session, "end_day", choices = 1:max_start_day, selected = max_start_day)
-                } else if (end_day == 1) {
+                } else{
                     updateSelectInput(session, "end_day", choices = start_day:max_start_day, selected = min(start_day + 1, max_start_day))
-                } else {
-                    updateSelectInput(session, "start_day", choices = 1:end_day, selected = end_day - 1)
                 }
             } else {
                 # Ensure end year doesn't exceed start_year + 1
@@ -505,7 +502,10 @@ server <- function(input, output, session) {
                     showNotification("Maximum daily data range is 1 year.", type = "error")
                     updateSelectInput(session, "end_year", choices = start_year:latest_data$year, selected = min(max_end_year, latest_data$year))
                 } else {
-                    updateSelectInput(session, "end_year", choices = start_year:max_end_year, selected = min(end_year, latest_data$year))
+                  if (max_end_year > latest_data$year){
+                    updateSelectInput(session, "end_year", choices = start_year:latest_data$year, selected = latest_data$year)
+                  }else {
+                    updateSelectInput(session, "end_year", choices = start_year:max_end_year, selected = min(end_year, latest_data$year))}
                 }
 
                 # Ensure the end_month is not before the start_month if end_year is adjusted
@@ -662,7 +662,7 @@ server <- function(input, output, session) {
     } else if (frequency == "monthly") {
         total_months <- as.numeric(difftime(end_date, start_date, units = "weeks"))
         x_axis_title <- "Month"
-        if (total_months < 156){
+        if (total_months < 60){
          # Show monthly labels for more than 3 months
         dates_seq <- seq(start_date, end_date, by = "month")
         tickvals <- dates_seq
@@ -739,7 +739,7 @@ server <- function(input, output, session) {
     else {
         # Ensure the input values are converted to numeric properly
 min_year <- min_year()
-max_year <- max_year
+max_year <- max_year()
 
 if (input$data_frequency == "daily") {
     # Ensure the year, month, and day are converted to numeric before doing operations
@@ -757,20 +757,18 @@ if (input$data_frequency == "daily") {
     # Logic to handle when start_day is greater than end_day, and start_month == end_month, and start_year == end_year
     if (start_day > end_day && start_month == end_month && start_year == end_year) {
         # Case when start_day is the last day of the month and end_day is the first day of the next month
+        print("here")
         if (start_day == max_start && end_day == 1) {
             start_day <- 1 
             end_day <- max_end  
             fixed(1)  # Mark as adjusted
 
         # Case when end_day is the first day of the month, but start_day is not the last day
-        } else if (end_day == 1) {
-            end_day <- min(latest_data$day, start_day + 1)
+        } else{
+            end_day <- min(max_end, start_day + 1)
             fixed(1)
 
         # Normal case: when start_day is greater than end_day
-        } else {
-            start_day <- end_day - 1
-            fixed(1)
         }
     }
 
@@ -787,11 +785,8 @@ if (input$data_frequency == "daily") {
             start_month <- 1
             end_month <- new_month
             fixed(1)
-        } else if (end_month == 1) {
-            end_month <- min(latest_data$month, start_month + 1)
-            fixed(1)
         } else {
-            start_month <- end_month - 1
+            end_month <- min(latest_data$month, start_month + 1)
             fixed(1)
         }
         end_start <- get_days_in_month(start_month, start_year, latest_data)$max_date
@@ -800,12 +795,12 @@ if (input$data_frequency == "daily") {
 
     # Handle when start_year is greater than end_year
     else if (start_year > end_year) {
-        if (end_year == min_year) {
-            end_year <- min(latest_data$year, start_year + 1)
-            fixed(1)
-        } else{
-            start_year <- end_year - 1
-            fixed(1)
+        if(start_year == max_year) {
+          end_year <- start_year
+           fixed(1)
+        }else{
+          end_year <- min(latest_data$year, start_year + 1)
+          fixed(1)
         }
     }
 
@@ -851,23 +846,20 @@ if (input$data_frequency == "daily") {
             start_month <- 1 
             end_month <- new_month  
             fixed(1)
-        } else if (end_month == 1) {
+        } else{
             end_month <- min(latest_data$month, start_month + 1)
-            fixed(1)
-        } else {
-            start_month <- end_month - 1
             fixed(1)
         }
     }
 
     # Handle the case when start_year is greater than end_year
     else if (start_year > end_year) {
-        if (end_year == min_year) {
-            end_year <- min(latest_data$year, start_year + 1)
-            fixed(1)
-        } else {
-            start_year <- end_year - 1
-            fixed(1)
+        if(start_year == max_year) {
+          end_year <- start_year
+           fixed(1)
+        }else{
+          end_year <- min(latest_data$year, start_year + 1)
+          fixed(1)
         }
     } }
 
@@ -883,12 +875,12 @@ if (input$data_frequency == "daily") {
 
     # Ensure start_year is not greater than end_year
     if (start_year > end_year) {
-        if (end_year == min_year) {
-            end_year <- start_year + 1
-            fixed(1)
-        } else {
-            start_year <- end_year - 1
-            fixed(1)
+       if(start_year == max_year) {
+          end_year <- start_year
+           fixed(1)
+        }else{
+          end_year <- min(latest_data$year, start_year + 1)
+          fixed(1)
         }
     }
 
