@@ -583,12 +583,6 @@ server <- function(input, output, session) {
     # Convert start_date and end_date to Date objects if they are not already
     start_date <- as.Date(start_date)
     end_date <- as.Date(end_date)
-
-    # Check if start_date is after end_date and handle accordingly
-    # if (start_date > end_date) {
-    #   showNotification("Start date cannot be after end date.", type = "error", duration = 5, closeButton = TRUE, id = "centered-notification")
-    #   return(NULL)  # Stop further processing to prevent errors
-    # }
     
     # Determine x-axis labels and tick values based on the frequency
     if (frequency == "daily") {
@@ -642,7 +636,14 @@ server <- function(input, output, session) {
       # Generate sequence of years for yearly frequency
       start_year <- as.numeric(format(start_date, "%Y"))
       end_year <- as.numeric(format(end_date, "%Y"))
-      years_seq <- seq(start_year, end_year, by = 1)
+       if ((end_year - start_year) > 20) {
+        # Generate labels every 2 years
+        years_seq <- seq(start_year, end_year, by = 2)
+    } else {
+        # Generate labels for each year
+        years_seq <- seq(start_year, end_year, by = 1)
+    }
+    
       x_axis_title <- "Year"
       tickvals <- years_seq
       ticktext <- years_seq  # Display as year
