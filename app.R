@@ -1,3 +1,3 @@
 source("ui.R")
-source("server.R")
+source("test.R")
 shinyApp(ui = ui, server = server)
