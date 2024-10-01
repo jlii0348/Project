@@ -31,7 +31,7 @@ server <- function(input, output, session) {
   fixed <- reactiveVal(0)
   first <- reactiveVal(0)
   open_pop_up <- reactive(0)
-  min_year <- reactiveVal(1960) ## NEED TO CHANGE
+  min_year <- reactiveVal(1940) ## NEED TO CHANGE
   max_year <- reactiveVal(2024) 
   # Show welcome popup
   shinyalert(
@@ -282,8 +282,7 @@ server <- function(input, output, session) {
         # Load shinyjs in the UI
     useShinyjs()
 
-    # UI for comparison and forecast button
-    output$comparison_ui <- renderUI({
+   output$comparison_ui <- renderUI({
       req(input$data_frequency)
       tagList(
         div(
@@ -291,81 +290,66 @@ server <- function(input, output, session) {
 
           # Compare with other cities dropdown (set width to 100%)
           selectizeInput("city_compare",
-               "Compare with other cities:", 
+                        "Compare with other cities:", 
                         choices = cities$lga_name, 
-               multiple = TRUE, 
+                        multiple = TRUE, 
                         selected = NULL, 
-               options = list(
-                 placeholder = 'Select cities to compare',
-                 plugins = list('remove_button')  # Enables the small cross to remove cities
-               ),
+                        options = list(
+                          placeholder = 'Select cities to compare',
+                          plugins = list('remove_button')  # Enables the small cross to remove cities
+                        ),
                         width = "65%"),  # Set width to 100%
 
-      div(
+          # Forecast button with the same width (100%) and tooltip handling
+          div(
             style = "position: relative; width: 100%;",
-            
-            # The button is disabled if the frequency is not yearly or data_type_line is 'rainfall'
             actionButton(
               "forecast_btn", 
               "Show Forecasted Data", 
-              class = if (input$data_frequency == "yearly" && input$data_type_line != "rainfall") "" else "disabled",
+              class = if (input$data_frequency == "yearly") "" else "disabled",
               style = "width: 65%;",
-              title = if (input$data_frequency != "yearly") {
-                "frequency"
-              } else if (input$data_type_line == "rainfall") {
-                "rainfall"
-              } else {
-                ""
-              }
+              title = if (input$data_frequency == "yearly") "" else "The date frequency needs to be set to 'yearly' to enable forecasting"
             ),
-            
-            # Tooltip for when data frequency is not 'yearly'
+            # Add a hidden tooltip div to display the message when disabled
             conditionalPanel(
               condition = "input.data_frequency != 'yearly'",
               div(
-                id = "tooltip_yearly",
+                id = "tooltip",
                 style = "position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; padding: 5px; border-radius: 5px; font-size: 12px; display: none;",
                 "The date frequency needs to be set to 'Yearly' to enable forecasting"
               )
-            ),
-            conditionalPanel(
-              condition = "input.data_type_line == 'rainfall'",
-              div(
-                id = "tooltip_rainfall",
-                style = "position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; padding: 5px; border-radius: 5px; font-size: 12px; display: none;",
-                "Forecasting is not available for 'Rainfall' data"
-              )
             )
           )
-
+        ),
+        
+        # Forecast year dropdown (shown only when button is clicked and frequency is "yearly")
+        conditionalPanel(
+          condition = "input.forecast_btn != 0 && input.data_frequency == 'yearly'",
+          selectInput(
+            "forecast_year", 
+            "Select Forecast Year:", 
+            choices = 2025:2080, 
+            selected = 2025,
+            width = "65%"  # Set the dropdown width to 100% as well
+          )
         )
       )
     })
     # jQuery code to show the tooltip when hovering over the disabled button
-    shinyjs::runjs("
-  // Show and hide the tooltip for the disabled button when hovering
-  $(document).on('mouseenter', '#forecast_btn.disabled', function() {
-    // Check which condition applies: yearly frequency or rainfall data type
-    if ($('#forecast_btn').attr('title') === 'frequency') {
-      $('#tooltip_yearly').show();  // Show yearly frequency tooltip
-    } else if ($('#forecast_btn').attr('title') === 'rainfall') {
-      $('#tooltip_rainfall').show();  // Show rainfall data type tooltip
-    }
-  });
-  
-  // Hide the tooltip when leaving the button
-  $(document).on('mouseleave', '#forecast_btn.disabled', function() {
-    $('#tooltip_yearly').hide();  // Hide yearly frequency tooltip
-    $('#tooltip_rainfall').hide();  // Hide rainfall data type tooltip
-  });
-")
-
+     shinyjs::runjs("
+      $(document).on('mouseenter', '#forecast_btn.disabled', function() {
+        $('#tooltip').show();
+      });
+      $(document).on('mouseleave', '#forecast_btn.disabled', function() {
+        $('#tooltip').hide();
+      });
+    ")
 
     # Observe the data frequency and disable the forecast button accordingly
-    observeEvent(input$data_frequency, {
+     observeEvent(input$data_frequency, {
       if (input$data_frequency == "yearly") {
         shinyjs::enable("forecast_btn")  # Enable forecast button
-      } else if ((input$data_frequency == "monthly" || first() == 0 || input$data_frequency == "daily" || input$data_type_line == "rainfall"  )) {
+      } else if ((input$data_frequency == "monthly" || first() == 0 || input$data_frequency == "daily")) {
         shinyjs::disable("forecast_btn")  # Disable forecast button
       }
     })
@@ -391,7 +375,6 @@ server <- function(input, output, session) {
     })
 
     observeEvent(input$data_type_line,{
-      print("type")
     city_name <- selected_city()  # Get the selected city from the reactive variable
     compare_cities <- input$city_compare
     if (!is.null(city_name) && city_name != "") {
@@ -592,9 +575,6 @@ server <- function(input, output, session) {
   
     ## Function to render the plotly plot
   render_plot <- function(plot, title_prefix, title_suffix, y_axis_label, frequency, start_date, end_date) {
-    print("plot")
-    print(end_date)
-    print(start_date)
     # Ensure start_date and end_date are not NULL and are valid dates
     req(input$data_frequency)
     
@@ -659,7 +639,7 @@ server <- function(input, output, session) {
       # Generate sequence of years for yearly frequency
       start_year <- as.numeric(format(start_date, "%Y"))
       end_year <- as.numeric(format(end_date, "%Y"))
-       if ((end_year - start_year) > 20) {
+       if ((end_year - start_year) > 20 && (end_year - start_year) < 36 ) {
         # Generate labels every 2 years
         years_seq <- seq(start_year, end_year, by = 2)
     }else if((end_year - start_year) > 36){
@@ -692,7 +672,7 @@ server <- function(input, output, session) {
   }
 
   observeEvent(input$forecast_btn, {
-    if(input$data_frequency == "yearly" ||  input$data_type_line == "temperature_max" ||input$data_type_line == "temperature_min" ){
+    if(input$data_frequency == "yearly"){
     city_name <- selected_city()  # Get the selected city from the reactive variable
 
     # Ensure that the city name is not NULL
@@ -977,8 +957,6 @@ if (input$data_frequency == "daily") {
                           "monthly" = "DATE_FORMAT(date, '%Y-%m')",  # Group by both Year and Month
                           "yearly" = "YEAR(date)")
     all_cities <- unique(c(city_name, compare_cities))
-    print("comaprec")
-    print(length(compare_cities))
     if (is.null(compare_cities) || length(compare_cities) == 0) {
       title_prefix <- "Average"
       # Revert to initial size if no comparison
@@ -1179,7 +1157,7 @@ if (input$data_frequency == "daily") {
 
     observeEvent(c(input$heatmap_month, input$heatmap_year), {      
       # Define latest data
-      latest_data <- list(year = 2024, month = 9, day = 30)  # Assume the latest available data includes 'day'
+      latest_data <- list(year = 2024, month = 9, day = 17)  # Assume the latest available data includes 'day'
 
       # Handle the case where the heatmap month is empty when the app first opens
       if (is.null(input$heatmap_month) || input$heatmap_month == "") {
