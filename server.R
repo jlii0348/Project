@@ -105,7 +105,6 @@ server <- function(input, output, session) {
       selected_city(city_name)  # Store the selected city in the reactive variable
       data <- get_latest_city_data(city_name)
       latest(data)
-      print("search")
       handle_city_selection(city_name)
       if(first() != 0){
         compare_cities <- input$city_compare
@@ -130,7 +129,6 @@ server <- function(input, output, session) {
       
       # Execute the query and fetch the latest weather data
       latest_data <- dbGetQuery(db, latest_data_query)
-      print("query1")
       # Extract year, month, and day from the latest data
       latest_year <- latest_data$year[1]
       latest_month <- latest_data$month[1]
@@ -709,9 +707,6 @@ server <- function(input, output, session) {
       group_by(year) %>%
       summarize(mean_value = mean(.data[[data_type_column]], na.rm = TRUE))
 
-    # Debugging output
-    print(yearly_mean_data)
-
     # Check if yearly_mean_data is empty
     if (nrow(yearly_mean_data) == 0) {
         showNotification("No valid temperature data found for the selected city.", type = "error")
@@ -754,7 +749,6 @@ server <- function(input, output, session) {
 
   # Function to handle the comparison between cities
   handle_city_comparison <- function(city_name, compare_cities) {
-    print("hello")
     latest_data <- latest()
     
     # Capture the initial width and plot width on the first run
@@ -814,7 +808,6 @@ if (input$data_frequency == "daily") {
         } else{
             end_day <- min(max_end, start_day + 1)
             fixed(1)
-        print("day more")
         }
     }
 
@@ -982,11 +975,10 @@ if (input$data_frequency == "daily") {
     
     # Initialize a fresh plotly object
     plot <- plot_ly()
-    print(all_cities)
+    
     # Add traces for each city in the comparison
     for (city in all_cities) {
       req(group_by_column, input$data_type_line, city, start_date, end_date)
-      print("do query")
       query_data <- sprintf("
         SELECT location,
         %s as time_period,
@@ -1056,7 +1048,6 @@ if (input$data_frequency == "daily") {
     req(heatmap_active())  # Ensure the heatmap is toggled on
     
     month_num <- match(input$heatmap_month, month.name)  # Convert month name to number
-    print("heatmap query")
     # Map input$heatmap_datatype to actual column names
     datatype_column <- switch(input$heatmap_datatype,
                               "temperature_max" = "temperature_max",
@@ -1067,7 +1058,6 @@ if (input$data_frequency == "daily") {
     query <- sprintf("SELECT location, %s as value FROM daily_weather WHERE date = '%s'", datatype_column, heatmap_date)
 
     df <- dbGetQuery(db, query)
-    print("heatmap post query")
     # Ensure that lga_name is a character vector
     cities$lga_name <- as.character(cities$lga_name)
     # Perform the join
@@ -1079,7 +1069,6 @@ if (input$data_frequency == "daily") {
   update_heatmap <- function() {
     data <- filtered_data()
     if (input$heatmap_datatype == "temperature_max") {
-      print("here")
     title <- "Average Max Temperature"
   } else if (input$heatmap_datatype == "temperature_min") {
     title <- "Average Min Temperature"
@@ -1091,10 +1080,9 @@ if (input$data_frequency == "daily") {
       showNotification("No data available for the selected month and year.", type = "warning")
       return(NULL)
     }
-    
-    print("here")
+
     pal <- colorNumeric("viridis", domain = data$value, na.color = "transparent")
-    print("lol")
+
     leafletProxy("map") %>%
       clearGroup("heatmap") %>%
       clearControls() %>%
@@ -1119,7 +1107,7 @@ if (input$data_frequency == "daily") {
         title = title,
         group = "heatmap"
       )
-    print("map")
+
   }
   
   # Function to restore the original map with clickable polygons
@@ -1157,7 +1145,7 @@ if (input$data_frequency == "daily") {
 
     observeEvent(c(input$heatmap_month, input$heatmap_year), {      
       # Define latest data
-      latest_data <- list(year = 2024, month = 9, day = 17)  # Assume the latest available data includes 'day'
+      latest_data <- list(year = 2024, month = 9, day = 29)  # Assume the latest available data includes 'day'
 
       # Handle the case where the heatmap month is empty when the app first opens
       if (is.null(input$heatmap_month) || input$heatmap_month == "") {
@@ -1172,7 +1160,6 @@ if (input$data_frequency == "daily") {
 
       # Convert month name to month number
       month_num <- match(input$heatmap_month, month.name)
-      print(month_num)
       
       # Get the number of days in the selected month and year
       heatmap_date <- get_days_in_month(month_num, as.numeric(input$heatmap_year), latest_data)
