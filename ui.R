@@ -61,12 +61,12 @@ ui <- fluidPage(
         margin-bottom: 0px; /* Add spacing between elements */
       }
       .heatmap-container .btn {
-        padding: 6px 10px; /* Adjust padding for better alignment */
+        padding: 6px px; /* Adjust padding for better alignment */
         margin-top: -10px; /* Move button upwards */
       }
       .date-input-container {
         display: flex;
-        width: 200px;
+        width: 350px;
         gap: 10px; /* Space between month and year select inputs */
         margin-bottom: 0px; /* Add spacing between elements */
         margin-top : -10px;
@@ -76,6 +76,7 @@ ui <- fluidPage(
       }
       .heatmap-toggle-container {
         display: flex;
+        justify-content: flex-end; /* Aligns the toggle to the right */
         width: 100%; /* Ensure the container takes full width */
         text-align: right; /* Align content inside to the right */
         margin-top: -10px; /* Add some space between the year input and the toggle */
@@ -145,12 +146,15 @@ ui <- fluidPage(
       ),
       div(
         class = "date-input-container",
-        selectInput("heatmap_month", NULL,
-                    choices = month.name[1:9], selected = 8
-        ),
         selectInput("heatmap_year", NULL,
-                    choices = 2020:2024, selected =2024
-        )
+                    choices = 2014:2024, selected =2024
+        ),
+        selectInput("heatmap_month", NULL,
+                    choices = month.name[1:9], selected = 1
+        ),
+        selectInput("heatmap_date", NULL,
+                    choices = 1:31, selected = 1
+        ),
       ),
       div(
         class = "heatmap-toggle-container",

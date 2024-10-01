@@ -30,7 +30,8 @@ server <- function(input, output, session) {
   change_freq <- reactiveVal(0)
   fixed <- reactiveVal(0)
   first <- reactiveVal(0)
-  min_year <- reactiveVal(1990) ## NEED TO CHANGE
+  open_pop_up <- reactive(0)
+  min_year <- reactiveVal(1960) ## NEED TO CHANGE
   max_year <- reactiveVal(2024) 
   # Show welcome popup
   shinyalert(
@@ -84,8 +85,11 @@ server <- function(input, output, session) {
       selected_city(city_name)  # Store the selected city in the reactive variable
       data <- get_latest_city_data(city_name)
       latest(data)
-      print("click")
       handle_city_selection(city_name)
+      if(first() != 0){
+        compare_cities <- input$city_compare
+        handle_city_comparison(city_name, compare_cities)
+      }
     }
   })
   
@@ -103,6 +107,10 @@ server <- function(input, output, session) {
       latest(data)
       print("search")
       handle_city_selection(city_name)
+      if(first() != 0){
+        compare_cities <- input$city_compare
+        handle_city_comparison(city_name, compare_cities)
+      }
     }
   })
 
@@ -293,57 +301,71 @@ server <- function(input, output, session) {
                         ),
                         width = "65%"),  # Set width to 100%
 
-          # Forecast button with the same width (100%) and tooltip handling
-          div(
+      div(
             style = "position: relative; width: 100%;",
+            
+            # The button is disabled if the frequency is not yearly or data_type_line is 'rainfall'
             actionButton(
               "forecast_btn", 
               "Show Forecasted Data", 
-              class = if (input$data_frequency == "yearly") "" else "disabled",
+              class = if (input$data_frequency == "yearly" && input$data_type_line != "rainfall") "" else "disabled",
               style = "width: 65%;",
-              title = if (input$data_frequency == "yearly") "" else "The date frequency needs to be set to 'yearly' to enable forecasting"
+              title = if (input$data_frequency != "yearly") {
+                "frequency"
+              } else if (input$data_type_line == "rainfall") {
+                "rainfall"
+              } else {
+                ""
+              }
             ),
-            # Add a hidden tooltip div to display the message when disabled
+            
+            # Tooltip for when data frequency is not 'yearly'
             conditionalPanel(
               condition = "input.data_frequency != 'yearly'",
               div(
-                id = "tooltip",
+                id = "tooltip_yearly",
                 style = "position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; padding: 5px; border-radius: 5px; font-size: 12px; display: none;",
                 "The date frequency needs to be set to 'Yearly' to enable forecasting"
               )
+            ),
+            conditionalPanel(
+              condition = "input.data_type_line == 'rainfall'",
+              div(
+                id = "tooltip_rainfall",
+                style = "position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; padding: 5px; border-radius: 5px; font-size: 12px; display: none;",
+                "Forecasting is not available for 'Rainfall' data"
+              )
             )
           )
-        ),
-        
-        # Forecast year dropdown (shown only when button is clicked and frequency is "yearly")
-        conditionalPanel(
-          condition = "input.forecast_btn != 0 && input.data_frequency == 'yearly'",
-          selectInput(
-            "forecast_year", 
-            "Select Forecast Year:", 
-            choices = 2025:2080, 
-            selected = 2025,
-            width = "65%"  # Set the dropdown width to 100% as well
-          )
+
         )
       )
     })
-    print("HELLOO")
     # jQuery code to show the tooltip when hovering over the disabled button
     shinyjs::runjs("
-      $(document).on('mouseenter', '#forecast_btn.disabled', function() {
-        $('#tooltip').show();
-      });
-      $(document).on('mouseleave', '#forecast_btn.disabled', function() {
-        $('#tooltip').hide();
-      });
-    ")
+  // Show and hide the tooltip for the disabled button when hovering
+  $(document).on('mouseenter', '#forecast_btn.disabled', function() {
+    // Check which condition applies: yearly frequency or rainfall data type
+    if ($('#forecast_btn').attr('title') === 'frequency') {
+      $('#tooltip_yearly').show();  // Show yearly frequency tooltip
+    } else if ($('#forecast_btn').attr('title') === 'rainfall') {
+      $('#tooltip_rainfall').show();  // Show rainfall data type tooltip
+    }
+  });
+  
+  // Hide the tooltip when leaving the button
+  $(document).on('mouseleave', '#forecast_btn.disabled', function() {
+    $('#tooltip_yearly').hide();  // Hide yearly frequency tooltip
+    $('#tooltip_rainfall').hide();  // Hide rainfall data type tooltip
+  });
+")
+
 
     # Observe the data frequency and disable the forecast button accordingly
     observeEvent(input$data_frequency, {
       if (input$data_frequency == "yearly") {
         shinyjs::enable("forecast_btn")  # Enable forecast button
-      } else if ((input$data_frequency == "monthly" || first() == 0 || input$data_frequency == "daily")) {
+      } else if ((input$data_frequency == "monthly" || first() == 0 || input$data_frequency == "daily" || input$data_type_line == "rainfall"  )) {
         shinyjs::disable("forecast_btn")  # Disable forecast button
       }
     })
@@ -369,6 +391,7 @@ server <- function(input, output, session) {
     })
 
     observeEvent(input$data_type_line,{
+      print("type")
     city_name <- selected_city()  # Get the selected city from the reactive variable
     compare_cities <- input$city_compare
     if (!is.null(city_name) && city_name != "") {
@@ -378,7 +401,6 @@ server <- function(input, output, session) {
     observe({
     observeEvent(c(input$start_year, input$start_month, input$start_day, 
                    input$end_year, input$end_month, input$end_day), {
-        
       city_name <- selected_city()  # Get the selected city from the reactive variable
       compare_cities <- input$city_compare
       latest_data <- latest()  # Get the latest data for comparison
@@ -410,32 +432,35 @@ server <- function(input, output, session) {
       end_month <- as.numeric(input$end_month)
       
      if (input$data_frequency == "monthly" || input$data_frequency == "daily") {
-    if (start_year == end_year && start_month > end_month) {
-        showNotification("Start month cannot be after end month.", type = "error", duration = 5, closeButton = TRUE, id = "centered-notification")
-        
-        # Define the maximum month available
-        max_month <- if (start_year == as.numeric(latest_data$year)) latest_data$month else 12
-        
-        # Handle year-end transitions and incorrect month order
-        if (start_month == 12 && end_month == 1) {
-            # Handle December to January transition
-            updateSelectInput(session, "start_month", choices = 1:max_month, selected = 1)
+      if (start_year == end_year && start_month > end_month) {
+          showNotification("Start month cannot be after end month.", type = "error", duration = 5, closeButton = TRUE, id = "centered-notification")
+          
+          # Define the maximum month available
+          max_month <- if (start_year == as.numeric(latest_data$year)) latest_data$month else 12
+          
+          # Handle year-end transitions and incorrect month order
+          if (start_month == 12 && end_month == 1) {
+              # Handle December to January transition
+              updateSelectInput(session, "start_month", choices = 1:max_month, selected = 1)
+              if (latest_data$year == start_year){
+              updateSelectInput(session, "end_month", choices = start_month:max_month, selected = min(latest_data$month, 2))}
+              else {
+              updateSelectInput(session, "end_month", choices = start_month:max_month, selected = 2)
+              }
+          } else if (start_month == 12 && start_year!= latest_data$year){
             updateSelectInput(session, "end_month", choices = start_month:max_month, selected = 12)
-        } else {
-            # If end_month is January, adjust it based on start_month
+          }   else if(start_year == latest_data$year) {
             updateSelectInput(session, "end_month", choices = start_month:max_month, selected = min(start_month + 1, max_month))
-        }
-    } else {
+          } else {
+            updateSelectInput(session, "end_month", choices = start_month:max_month, selected = start_month + 1)
+          }
+          }else {
         max_end_year <- start_year + 10
         if (!is.na(end_year) && end_year > max_end_year && input$data_frequency == "monthly") {
             showNotification("Maximum monthly data range is 10 year.", type = "error")
-            updateSelectInput(session, "end_year", choices = start_year:latest_data$year, selected = min(max_end_year, latest_data$year))
-        } else {
-          if (max_end_year > latest_data$year){
-            updateSelectInput(session, "end_year", choices = start_year:latest_data$year, selected = latest_data$year)
-          }else {
-            updateSelectInput(session, "end_year", choices = start_year:max_end_year, selected = min(end_year, latest_data$year))}
+            updateSelectInput(session, "end_year", choices = start_year:min(latest_data$year,max_end_year), selected = min(max_end_year, latest_data$year))
         }
+
 
         # Regular logic when the start year is the latest year
         if (as.numeric(input$start_year) == as.numeric(latest_data$year)) {
@@ -494,24 +519,21 @@ server <- function(input, output, session) {
                 } else{
                     updateSelectInput(session, "end_day", choices = start_day:max_start_day, selected = min(start_day + 1, max_start_day))
                 }
+                if (start_day > max_start_day) {
+                    updateSelectInput(session, "start_day", choices = 1:max_start_day, selected = max_start_day)
+                } else if (end_day > max_end_day) {
+                    updateSelectInput(session, "end_day", choices = 1:max_end_day, selected = max_end_day)
+                    fixed(1)
+                }
             } else {
                 # Ensure end year doesn't exceed start_year + 1
                 max_end_year <- start_year + 1
                 if (!is.na(end_year) && end_year > max_end_year) {
-                    showNotification("Maximum daily data range is 1 year.", type = "error")
-                    updateSelectInput(session, "end_year", choices = start_year:latest_data$year, selected = min(max_end_year, latest_data$year))
-                } else {
-                  if (max_end_year > latest_data$year){
-                    updateSelectInput(session, "end_year", choices = start_year:latest_data$year, selected = latest_data$year)
-                  }else {
-                    updateSelectInput(session, "end_year", choices = start_year:max_end_year, selected = min(end_year, latest_data$year))}
-                }
-
-                # Ensure the end_month is not before the start_month if end_year is adjusted
-                if (end_year == max_end_year && end_month > start_month) {
-                    updateSelectInput(session, "end_month", selected = start_month)
-                }
-
+                  showNotification("Maximum daily data range is 1 year.", type = "error")
+                  updateSelectInput(session, "end_year", choices = start_year:min(max_end_year, latest_data$year), selected = min(max_end_year, latest_data$year))
+                } 
+                
+                
                 # Ensure the start and end day selections are valid within the start and end months
                 updateSelectInput(session, "start_day", choices = start_data$days, selected = min(start_day, max_start_day))
                 if(start_year == end_year && start_month == end_month){
@@ -570,6 +592,7 @@ server <- function(input, output, session) {
   
     ## Function to render the plotly plot
   render_plot <- function(plot, title_prefix, title_suffix, y_axis_label, frequency, start_date, end_date) {
+    print("plot")
     print(end_date)
     print(start_date)
     # Ensure start_date and end_date are not NULL and are valid dates
@@ -639,7 +662,9 @@ server <- function(input, output, session) {
        if ((end_year - start_year) > 20) {
         # Generate labels every 2 years
         years_seq <- seq(start_year, end_year, by = 2)
-    } else {
+    }else if((end_year - start_year) > 36){
+        years_seq <- seq(start_year, end_year, by = 5)
+    } else  {
         # Generate labels for each year
         years_seq <- seq(start_year, end_year, by = 1)
     }
@@ -650,8 +675,6 @@ server <- function(input, output, session) {
     } else {
       stop("Invalid frequency provided")
     }
-    
-    print(ticktext)
     # Render the plot
     plot %>%
       layout(
@@ -668,8 +691,8 @@ server <- function(input, output, session) {
       )
   }
 
-  observeEvent(c(input$forecast_btn, input$forecast_year), {
-    if(input$data_frequency == "yearly"){
+  observeEvent(input$forecast_btn, {
+    if(input$data_frequency == "yearly" ||  input$data_type_line == "temperature_max" ||input$data_type_line == "temperature_min" ){
     city_name <- selected_city()  # Get the selected city from the reactive variable
 
     # Ensure that the city name is not NULL
@@ -678,12 +701,12 @@ server <- function(input, output, session) {
     # # Disable the forecast button after it's clicked
     # shinyjs::disable("forecast_btn")
 
-    # Query to get historical data for the selected city
+   # Dynamic query to get historical data for the selected city and data type
     historical_data_query <- sprintf("
-        SELECT temperature_max, date
+        SELECT date, %s
         FROM daily_weather
         WHERE location = '%s'
-        ORDER BY date ASC", city_name)
+        ORDER BY date ASC", input$data_type_line, city_name)
 
     # Execute the query and fetch the historical weather data
     historical_data <- dbGetQuery(db, historical_data_query)
@@ -697,43 +720,50 @@ server <- function(input, output, session) {
     # Extract years and prepare yearly data for linear regression
     historical_data$year <- as.numeric(format(historical_data$date, "%Y"))
 
-    # Filter out NA values in temperature_max and year
-    yearly_mean_temp <- historical_data %>%
-      filter(!is.na(temperature_max) & !is.na(year)) %>%
+    # Dynamically filter and summarize based on the selected data type
+    data_type_column <- input$data_type_line  # This should be the selected column (e.g., temperature_max)
+
+    # Filter out NA values in the selected data type and year
+    yearly_mean_data <- historical_data %>%
+      filter(!is.na(.data[[data_type_column]]) & !is.na(year)) %>%
       group_by(year) %>%
-      summarize(mean_temperature_max = mean(temperature_max, na.rm = TRUE))
+      summarize(mean_value = mean(.data[[data_type_column]], na.rm = TRUE))
 
     # Debugging output
-    print(yearly_mean_temp)
+    print(yearly_mean_data)
 
-    # Check if yearly_mean_temp is empty
-    if (nrow(yearly_mean_temp) == 0) {
+    # Check if yearly_mean_data is empty
+    if (nrow(yearly_mean_data) == 0) {
         showNotification("No valid temperature data found for the selected city.", type = "error")
         return()  # Exit if no valid data
     }
 
     # Check if there are enough data points
-    if (nrow(yearly_mean_temp) < 2) {
+    if (nrow(yearly_mean_data) < 2) {
         showNotification("Not enough data points to perform forecasting.", type = "error");
         return()  # Exit if not enough data
     }
 
     # Train linear regression model
-    model <- lm(mean_temperature_max ~ year, data = yearly_mean_temp)
+    model <- lm(mean_value ~ year, data = yearly_mean_data)
 
     # Create a future years data frame for prediction up to the selected forecast year
     forecast_year <- input$forecast_year  # Get the selected forecast year
-    future_years <- data.frame(year = seq(max(yearly_mean_temp$year), forecast_year, by = 1))  # Extend to selected forecast year
+    future_years <- data.frame(year = seq(max(yearly_mean_data$year), max(yearly_mean_data$year)+100, by = 20))
     future_years$predicted_temp <- predict(model, newdata = future_years)
+
+    labels <- generate_title_and_labels(data_type_column)
+    title <- labels$title_suffix
+    y_label <-labels$y_axis_label
 
     # Render the Plotly graph for forecasting
     output$city_plot <- renderPlotly({
         plot_ly() %>%
-            add_trace(data = yearly_mean_temp, x = ~year, y = ~mean_temperature_max, type = "scatter", mode = "markers", name = "Historical Data", marker = list(color = 'blue')) %>%
+            add_trace(data = yearly_mean_data, x = ~year, y = ~mean_value, type = "scatter", mode = "markers", name = "Historical Data", marker = list(color = 'blue')) %>%
             add_trace(data = future_years, x = ~year, y = ~predicted_temp, type = "scatter", mode = "markers+lines", name = "Forecasted Data", marker = list(color = 'red')) %>%
-            layout(title = "Temperature Forecast",
+            layout(title = paste("Forecast", title),
                    xaxis = list(title = "Year"),
-                   yaxis = list(title = "Temperature (°C)"),
+                   yaxis = list(title = y_label),
                    showlegend = TRUE)
     })
     shinyjs::runjs('
@@ -804,8 +834,7 @@ if (input$data_frequency == "daily") {
         } else{
             end_day <- min(max_end, start_day + 1)
             fixed(1)
-
-        # Normal case: when start_day is greater than end_day
+        print("day more")
         }
     }
 
@@ -821,9 +850,15 @@ if (input$data_frequency == "daily") {
             start_month <- 1
             end_month <- new_month
             fixed(1)
-        } else {
-            end_month <- min(latest_data$month, start_month + 1)
+        } else if (start_month == 12 && start_year!= latest_data$year){
+            end_month <- 12
             fixed(1)
+        } else if (start_year == latest_data$year) {
+          end_month <- min(start_month +1,latest_data$month )
+          fixed(1)
+        } else {
+          end_month <- start_month +1
+          fixed(1)
         }
         end_start <- get_days_in_month(start_month, start_year, latest_data)$max_date
         end_day <- get_days_in_month(end_month, end_year, latest_data)$max_date
@@ -871,22 +906,27 @@ if (input$data_frequency == "daily") {
     if (first == 1){
     # Handle the case when the start_month is greater than end_month in the same year
     if (start_month > end_month && start_year == end_year) {
-        # Handle the year-end transition from December to January
+        # Handle the transition from December to January
         if (start_month == 12 && end_month == 1) {
             if (latest_data$year == start_year) {
-                new_month <- latest_data$month
+                new_month <- min(latest_data$month, 2)
             } else {
-                new_month <- 12
+                new_month <- 2
             }
-            start_month <- 1 
-            end_month <- new_month  
+            start_month <- 1
+            end_month <- new_month
             fixed(1)
-        } else{
-            end_month <- min(latest_data$month, start_month + 1)
+        } else if (start_month == 12 && start_year!= latest_data$year){
+            end_month <- 12
             fixed(1)
+        } else if (start_year == latest_data$year) {
+          end_month <- min(start_month +1,latest_data$month )
+          fixed(1)
+        } else {
+          end_month <- start_month +1
+          fixed(1)
         }
     }
-
     # Handle the case when start_year is greater than end_year
     else if (start_year > end_year) {
         if(start_year == max_year) {
@@ -937,6 +977,8 @@ if (input$data_frequency == "daily") {
                           "monthly" = "DATE_FORMAT(date, '%Y-%m')",  # Group by both Year and Month
                           "yearly" = "YEAR(date)")
     all_cities <- unique(c(city_name, compare_cities))
+    print("comaprec")
+    print(length(compare_cities))
     if (is.null(compare_cities) || length(compare_cities) == 0) {
       title_prefix <- "Average"
       # Revert to initial size if no comparison
@@ -962,12 +1004,11 @@ if (input$data_frequency == "daily") {
     
     # Initialize a fresh plotly object
     plot <- plot_ly()
-    
+    print(all_cities)
     # Add traces for each city in the comparison
     for (city in all_cities) {
       req(group_by_column, input$data_type_line, city, start_date, end_date)
       print("do query")
-      print(city)
       query_data <- sprintf("
         SELECT location,
         %s as time_period,
@@ -1010,8 +1051,9 @@ if (input$data_frequency == "daily") {
           showNotification(paste("You can only compare up to", max_cities, "cities."), type = "error")
           updateSelectInput(session, "city_compare", selected = compare_cities[1:max_cities])
       } else if (!is.null(city_name) && !is.null(input$data_type_line)) {
+            output$city_plot <- NULL
             handle_city_comparison(city_name, compare_cities)
-      }
+      } 
   })
   
   # Handle close button click
@@ -1020,7 +1062,7 @@ if (input$data_frequency == "daily") {
     output$mini_window_controls <- renderUI({})
     output$date_filter_ui <- renderUI({})
     output$city_plot <- renderPlotly({})
-    
+    index_graph(0)
     shinyjs::hide("mini-window")
     # Clear the highlighted city on the map
     leafletProxy("map", session = session) %>%
@@ -1035,23 +1077,20 @@ if (input$data_frequency == "daily") {
     req(heatmap_active())  # Ensure the heatmap is toggled on
     
     month_num <- match(input$heatmap_month, month.name)  # Convert month name to number
-    
+    print("heatmap query")
     # Map input$heatmap_datatype to actual column names
     datatype_column <- switch(input$heatmap_datatype,
                               "temperature_max" = "temperature_max",
                               "temperature_min" = "temperature_min",
                               "rainfall" = "rainfall")
-    
-    query <- sprintf(
-      "SELECT location, AVG(%s) as value FROM daily_weather WHERE MONTH(date) = %d AND YEAR(date) = %d GROUP BY location",
-      datatype_column, month_num, as.integer(input$heatmap_year)
-    )
-    
+
+    heatmap_date <- sprintf("%s-%02d-%02d", as.integer(input$heatmap_year), month_num, as.integer(input$heatmap_date))
+    query <- sprintf("SELECT location, %s as value FROM daily_weather WHERE date = '%s'", datatype_column, heatmap_date)
+
     df <- dbGetQuery(db, query)
-    
+    print("heatmap post query")
     # Ensure that lga_name is a character vector
     cities$lga_name <- as.character(cities$lga_name)
-    
     # Perform the join
     result <- left_join(cities, df, by = c("lga_name" = "location"))
     return(result)
@@ -1060,23 +1099,23 @@ if (input$data_frequency == "daily") {
   # Function to update the heatmap and legend
   update_heatmap <- function() {
     data <- filtered_data()
-
     if (input$heatmap_datatype == "temperature_max") {
+      print("here")
     title <- "Average Max Temperature"
   } else if (input$heatmap_datatype == "temperature_min") {
     title <- "Average Min Temperature"
   } else {
     title <- "Average Rainfall"
   }
-  
     
     if (nrow(data) == 0 || all(is.na(data$value))) {
       showNotification("No data available for the selected month and year.", type = "warning")
       return(NULL)
     }
     
+    print("here")
     pal <- colorNumeric("viridis", domain = data$value, na.color = "transparent")
-    
+    print("lol")
     leafletProxy("map") %>%
       clearGroup("heatmap") %>%
       clearControls() %>%
@@ -1101,6 +1140,7 @@ if (input$data_frequency == "daily") {
         title = title,
         group = "heatmap"
       )
+    print("map")
   }
   
   # Function to restore the original map with clickable polygons
@@ -1136,12 +1176,45 @@ if (input$data_frequency == "daily") {
     }
     })
 
+    observeEvent(c(input$heatmap_month, input$heatmap_year), {      
+      # Define latest data
+      latest_data <- list(year = 2024, month = 9, day = 30)  # Assume the latest available data includes 'day'
+
+      # Handle the case where the heatmap month is empty when the app first opens
+      if (is.null(input$heatmap_month) || input$heatmap_month == "") {
+        # Set default month to January
+        updateSelectInput(session, "heatmap_month", choices = month.name, selected = "January")
+        return() 
+      }
+      
+      if (is.null(input$heatmap_date) || input$heatmap_date == 0) {
+        updateSelectInput(session, "heatmap_date", choices = 1:31, selected = 1)
+      }
+
+      # Convert month name to month number
+      month_num <- match(input$heatmap_month, month.name)
+      print(month_num)
+      
+      # Get the number of days in the selected month and year
+      heatmap_date <- get_days_in_month(month_num, as.numeric(input$heatmap_year), latest_data)
+      
+      # Update month and date inputs based on whether the selected year is the latest year
+      if (as.numeric(input$heatmap_year) != latest_data$year) {
+        updateSelectInput(session, "heatmap_month", choices = month.name, selected = input$heatmap_month)
+      } else {
+        updateSelectInput(session, "heatmap_month", choices = month.name[1:latest_data$month], selected = input$heatmap_month)
+      }
+      
+      # Update date (day) input with the valid range of days for the selected month
+      updateSelectInput(session, "heatmap_date", choices = heatmap_date$days, selected = min(input$heatmap_date, heatmap_date$max_date))
+    })
+
     # Automatically update heatmap when inputs change, but only if heatmap is active
     observe({
     req(heatmap_active())  # Only proceed if the heatmap is active
     
-    observeEvent(c(input$heatmap_month, input$heatmap_year, input$heatmap_datatype), {
-        update_heatmap()
+    observeEvent(c(input$heatmap_month, input$heatmap_year, input$heatmap_date, input$heatmap_datatype), {
+          update_heatmap()
     })
     })
 }
