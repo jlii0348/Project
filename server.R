@@ -291,14 +291,14 @@ server <- function(input, output, session) {
 
           # Compare with other cities dropdown (set width to 100%)
           selectizeInput("city_compare",
-                        "Compare with other cities:", 
+               "Compare with other cities:", 
                         choices = cities$lga_name, 
-                        multiple = TRUE, 
+               multiple = TRUE, 
                         selected = NULL, 
-                        options = list(
-                          placeholder = 'Select cities to compare',
-                          plugins = list('remove_button')  # Enables the small cross to remove cities
-                        ),
+               options = list(
+                 placeholder = 'Select cities to compare',
+                 plugins = list('remove_button')  # Enables the small cross to remove cities
+               ),
                         width = "65%"),  # Set width to 100%
 
       div(
@@ -1047,14 +1047,15 @@ if (input$data_frequency == "daily") {
       compare_cities <- input$city_compare
       max_cities <- 5  # Set the maximum number of cities allowed
       
-      if (length(compare_cities) > max_cities) {
+  if (length(compare_cities) > max_cities) {
           showNotification(paste("You can only compare up to", max_cities, "cities."), type = "error")
           updateSelectInput(session, "city_compare", selected = compare_cities[1:max_cities])
-      } else if (!is.null(city_name) && !is.null(input$data_type_line)) {
+  } else if (!is.null(city_name) && !is.null(input$data_type_line)) {
             output$city_plot <- NULL
             handle_city_comparison(city_name, compare_cities)
-      } 
-  })
+  } 
+})
+
   
   # Handle close button click
   observeEvent(input$`close-window`, {
