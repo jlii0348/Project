@@ -911,10 +911,12 @@ if (input$data_frequency == "daily") {
         }
     } 
      if (end_year > start_year + 10) {
-        end_date <- sprintf("%s-%02d-01", start_year + 10, end_month)
+        end_year <- start_year + 10
+        # end_date <- sprintf("%s-%02d-01", start_year + 10, end_month)
         fixed(1)
     } else {
-        end_date <- sprintf("%s-%02d-01", end_year, end_month)
+        end_year <- start_year 
+        # end_date <- sprintf("%s-%02d-01", end_year, end_month)
     }
     
     }
