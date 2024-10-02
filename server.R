@@ -318,18 +318,6 @@ server <- function(input, output, session) {
               )
             )
           )
-        ),
-        
-        # Forecast year dropdown (shown only when button is clicked and frequency is "yearly")
-        conditionalPanel(
-          condition = "input.forecast_btn != 0 && input.data_frequency == 'yearly'",
-          selectInput(
-            "forecast_year", 
-            "Select Forecast Year:", 
-            choices = 2025:2080, 
-            selected = 2025,
-            width = "65%"  # Set the dropdown width to 100% as well
-          )
         )
       )
     })
@@ -385,7 +373,9 @@ server <- function(input, output, session) {
       city_name <- selected_city()  # Get the selected city from the reactive variable
       compare_cities <- input$city_compare
       latest_data <- latest()  # Get the latest data for comparison
-
+      print("month")
+      print(input$start_year)
+      print(input$start_month)
       # Ensure year values are numeric before comparison
       start_year <- as.numeric(input$start_year)
       end_year <- as.numeric(input$end_year)
@@ -575,6 +565,9 @@ server <- function(input, output, session) {
   render_plot <- function(plot, title_prefix, title_suffix, y_axis_label, frequency, start_date, end_date) {
     # Ensure start_date and end_date are not NULL and are valid dates
     req(input$data_frequency)
+    print("date")
+    print(start_date)
+    print(end_date)
     
     # Check if start_date and end_date are valid and convert if necessary
     if (is.null(start_date) || is.null(end_date)) {
@@ -875,6 +868,10 @@ if (input$data_frequency == "daily") {
     
     end_year <- as.numeric(input$end_year)
     end_month <- as.numeric(input$end_month)
+    print("plot")
+    print(start_year)
+    print(end_year)
+    
     first <- first()
     if (first == 1){
     # Handle the case when the start_month is greater than end_month in the same year
@@ -915,7 +912,7 @@ if (input$data_frequency == "daily") {
         # end_date <- sprintf("%s-%02d-01", start_year + 10, end_month)
         fixed(1)
     } else {
-        end_year <- start_year 
+        end_year <- end_year 
         # end_date <- sprintf("%s-%02d-01", end_year, end_month)
     }
     
