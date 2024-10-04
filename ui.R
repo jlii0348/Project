@@ -87,7 +87,7 @@ ui <- fluidPage(
         top: 100%;
         left: 50%;
         transform: translate(-50%, -5%);
-        width: 700px;
+        width: 730px;
         background-color: white;
         padding: 10px;
         box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);

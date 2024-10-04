@@ -12,16 +12,16 @@ if (!require(dplyr)) install.packages("dplyr", repos = "http://cran.us.r-project
 cities <- st_read("cities_map.geojson")
 
 # connect to database
-# db <- dbConnect(
-#   RMySQL::MySQL(),
-#   host = "localhost",
-#   user = "root",
-#   password = "FIT3161_3163_Proj08", # replace with Ur passwords
-#   dbname = "FIT3161_3163_Proj08"
-# )
+db <- dbConnect(
+  RMySQL::MySQL(),
+  host = "localhost",
+  user = "root",
+  password = "FIT3161_3163_Proj08", # replace with Ur passwords
+  dbname = "FIT3161_3163_Proj08"
+)
 
-db <- dbConnect(RMySQL::MySQL(), dbname = "FIT3161_3163_Proj08", host = "54.206.96.221", 
-                  username = "ds_08", password = "ds_08")
+# db <- dbConnect(RMySQL::MySQL(), dbname = "FIT3161_3163_Proj08", host = "54.206.96.221", 
+#                   username = "ds_08", password = "ds_08")
 # Defining Server Logic
 server <- function(input, output, session) {
   # Reactive value to store the selected city
@@ -30,6 +30,8 @@ server <- function(input, output, session) {
   change_freq <- reactiveVal(0)
   fixed <- reactiveVal(0)
   first <- reactiveVal(0)
+  show_var <- reactiveVal(0)
+  show_forecast <- reactiveVal(0)
   open_pop_up <- reactive(0)
   min_year <- reactiveVal(1940) ## NEED TO CHANGE
   max_year <- reactiveVal(2024) 
@@ -281,72 +283,146 @@ server <- function(input, output, session) {
     useShinyjs()
 
    output$comparison_ui <- renderUI({
-      req(input$data_frequency)
-      tagList(
+  req(input$data_frequency)
+  tagList(
+    div(
+      style = "display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;",
+
+      # Wrap the compare cities dropdown and variance toggle in a flex container
+      div(
+        style = "display: flex; align-items: center; gap: 10px;",  # Flex container for horizontal layout
+        selectizeInput("city_compare",
+                       "Compare with other cities:", 
+                       choices = cities$lga_name, 
+                       multiple = TRUE, 
+                       selected = NULL, 
+                       options = list(
+                         placeholder = 'Select cities to compare',
+                         plugins = list('remove_button')  # Enables the small cross to remove cities
+                       ),
+                       width = "65%"),  # Adjust width for the dropdown
+
+        # Toggle button for Show/Hide Variance
         div(
-          style = "display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;",
-
-          # Compare with other cities dropdown (set width to 100%)
-          selectizeInput("city_compare",
-                        "Compare with other cities:", 
-                        choices = cities$lga_name, 
-                        multiple = TRUE, 
-                        selected = NULL, 
-                        options = list(
-                          placeholder = 'Select cities to compare',
-                          plugins = list('remove_button')  # Enables the small cross to remove cities
-                        ),
-                        width = "65%"),  # Set width to 100%
-
-          # Forecast button with the same width (100%) and tooltip handling
-          div(
-            style = "position: relative; width: 100%;",
-            actionButton(
-              "forecast_btn", 
-              "Show Forecasted Data", 
-              class = if (input$data_frequency == "yearly") "" else "disabled",
-              style = "width: 65%;",
-              title = if (input$data_frequency == "yearly") "" else "The date frequency needs to be set to 'yearly' to enable forecasting"
-            ),
-            # Add a hidden tooltip div to display the message when disabled
-            conditionalPanel(
-              condition = "input.data_frequency != 'yearly'",
-              div(
-                id = "tooltip",
-                style = "position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; padding: 5px; border-radius: 5px; font-size: 12px; display: none;",
-                "The date frequency needs to be set to 'Yearly' to enable forecasting"
-              )
+          style = "position: relative; margin-top: 30px",
+          actionButton(
+            "variance_btn", 
+            label = "Show Variance", 
+            class = if (input$data_frequency == "yearly" || input$data_frequency == "monthly") "" else "disabled",
+            style = "width: 150px; height:35px; padding: 6px 12px; margin-bottom: 23px; font-size: 12px;",  # Button styling
+            title = if (input$data_frequency == "yearly" || input$data_frequency == "monthly") "" else "The date frequency needs to be set to 'Yearly' or 'Monthly' to enable variance"
+          ),
+          # Hidden tooltip div that shows when the button is disabled
+          conditionalPanel(
+            condition = "input$data_frequency == 'daily'",  # Only show the tooltip when the data frequency is 'daily'
+            div(
+              id = "tooltip_variance",
+              style = "
+                position: absolute; 
+                top: 50%; 
+                left: 20%; 
+                transform: translate(-50%, -100%); /* Adjust positioning to center above the button */
+                background-color: #f8d7da; 
+                color: #721c24; 
+                border: 1px solid #f5c6cb; 
+                padding: 5px; 
+                border-radius: 5px; 
+                font-size: 12px;
+                z-index: 1000; /* Ensure the tooltip appears above other elements */
+                display: none;
+              ",
+              "The date frequency needs to be set to 'Yearly' or 'Monthly' to enable variance"
             )
           )
         )
+      ),
+
+      # Forecast button with the same width (100%) and tooltip handling
+      div(
+        style = "position: relative; width: 100%;",
+        actionButton(
+          "forecast_btn", 
+          "Show Forecasted Data", 
+          class = if (input$data_frequency == "yearly") "" else "disabled",
+          style = "width: 65%; padding: 6px 12px; font-size: 12px;",  # Smaller button with reduced padding and font-size
+          title = if (input$data_frequency == "yearly") "" else "The date frequency needs to be set to 'yearly' to enable forecasting"
+        ),
+        # Add a hidden tooltip div to display the message when disabled
+        conditionalPanel(
+          condition = "input$data_frequency != 'yearly'",
+          div(
+            id = "tooltip_forecast",
+            style = "position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; padding: 5px; border-radius: 5px; font-size: 12px; display: none;",
+            "The date frequency needs to be set to 'Yearly' to enable forecasting"
+          )
+        )
       )
-    })
-    # jQuery code to show the tooltip when hovering over the disabled button
-     shinyjs::runjs("
-      $(document).on('mouseenter', '#forecast_btn.disabled', function() {
-        $('#tooltip').show();
-      });
-      $(document).on('mouseleave', '#forecast_btn.disabled', function() {
-        $('#tooltip').hide();
-      });
-    ")
+    )
+  )
+})
 
-    # Observe the data frequency and disable the forecast button accordingly
-     observeEvent(input$data_frequency, {
-      if (input$data_frequency == "yearly") {
-        shinyjs::enable("forecast_btn")  # Enable forecast button
-      } else if ((input$data_frequency == "monthly" || first() == 0 || input$data_frequency == "daily")) {
-        shinyjs::disable("forecast_btn")  # Disable forecast button
-      }
-    })
+# jQuery code to show the tooltip when hovering over the disabled button
+shinyjs::runjs("
+  $(document).on('mouseenter', '#forecast_btn.disabled', function() {
+    $('#tooltip_forecast').show();
+  });
+  $(document).on('mouseleave', '#forecast_btn.disabled', function() {
+    $('#tooltip_forecast').hide();
+  });
+  
+  $(document).on('mouseenter', '#variance_btn.disabled', function() {
+    $('#tooltip_variance').show();
+  });
+  $(document).on('mouseleave', '#variance_btn.disabled', function() {
+    $('#tooltip_variance').hide();
+  });
+")
 
+# Observe the data frequency and disable the buttons accordingly
+observeEvent(input$data_frequency, {
+  show_var(0)  # Reset variance if daily frequency is selected
+  updateActionButton(session, "variance_btn", label = "Show Variance")  # Reset button to 'Show Variance'
+  if (input$data_frequency == "yearly" || input$data_frequency == "monthly") {
+    shinyjs::enable("variance_btn")  # Enable variance toggle button
+    shinyjs::hide("tooltip_variance")  # Hide the tooltip when enabled
+  } else if (input$data_frequency == "daily")  {
+    shinyjs::disable("variance_btn")  # Disable variance toggle button
+    shinyjs::show("tooltip_variance")  # Show the tooltip when disable
+  }
+
+  if (input$data_frequency == "yearly") {
+    shinyjs::enable("forecast_btn")  # Enable forecast button
+    shinyjs::hide("tooltip_forecast")  # Hide the tooltip when enabled
+  } else {
+    shinyjs::disable("forecast_btn")  # Disable forecast button
+    shinyjs::show("tooltip_forecast")  # Show the tooltip when disabled
+  }
+})
    }
   }
 
+ observeEvent(input$variance_btn, {
+  city_name <- selected_city()  # Get the selected city from the reactive variable
+  compare_cities <- input$city_compare
+  # Toggle the show_var reactive value
+  if (show_var() == 0) {
+    show_var(1)  # Set to 1 to indicate the variance should be shown
+    updateActionButton(session, "variance_btn", label = "Hide Variance")
+    print("here")
+    handle_city_comparison(city_name, compare_cities)
+  } else {
+    show_var(0)  # Set to 0 to indicate the variance should be hidden
+    updateActionButton(session, "variance_btn", label = "Show Variance")
+    handle_city_comparison(city_name, compare_cities)
+  }
+})
+
     observeEvent(input$data_frequency, {
+    show_var(0)  # Reset variance if daily frequency is selected
+    updateActionButton(session, "variance_btn", label = "Show Variance")  # Reset button to 'Show Variance'
     city_name <- selected_city()  # Get the selected city from the reactive variable
     compare_cities <- input$city_compare
-    
+
     # Set default min and max year (ensure they are valid)
     min_year <- min_year()
     max_year <- max_year()
@@ -373,9 +449,6 @@ server <- function(input, output, session) {
       city_name <- selected_city()  # Get the selected city from the reactive variable
       compare_cities <- input$city_compare
       latest_data <- latest()  # Get the latest data for comparison
-      print("month")
-      print(input$start_year)
-      print(input$start_month)
       # Ensure year values are numeric before comparison
       start_year <- as.numeric(input$start_year)
       end_year <- as.numeric(input$end_year)
@@ -542,32 +615,51 @@ server <- function(input, output, session) {
     })
   # Function to generate the title suffix and y-axis label based on data type
   generate_title_and_labels <- function(data_type) {
-    title_suffix <- if (data_type == "temperature_max") {
-      "Max Temperature"
+    title<- 
+    if(show_var() == 0){
+      if (data_type == "temperature_max") {
+      "Average  Max Temperature"
     } else if (data_type == "temperature_min") {
-      "Min Temperature"
+      "Average Min Temperature"
     } else {
-      "Rainfall"
+      "Average Rainfall"
+    } } else {
+      if (data_type == "temperature_max") {
+      "Variance  Max Temperature"
+    } else if (data_type == "temperature_min") {
+      "Variance Min Temperature"
+    } else {
+      "Variance Rainfall"
+    }
+
     }
     
-    y_axis_label <- if (data_type == "temperature_max") {
+    y_axis_label <- 
+    if(show_var() == 0){
+    if (data_type == "temperature_max") {
       "Average Max Temperature (°C)"
     } else if (data_type == "temperature_min") {
       "Average Min Temperature (°C)"
     } else {
       "Average Rainfall (mm)"
     }
+    } else {
+      if (data_type == "temperature_max") {
+      "Variance of Max Temperature (°C)"
+    } else if (data_type == "temperature_min") {
+      "Variance of Min Temperature (°C)"
+    } else {
+      "Variance of Rainfall (mm)"
+    }
+    }
     
-    return(list(title_suffix = title_suffix, y_axis_label = y_axis_label))
+    return(list(title = title, y_axis_label = y_axis_label))
   }
   
     ## Function to render the plotly plot
-  render_plot <- function(plot, title_prefix, title_suffix, y_axis_label, frequency, start_date, end_date) {
+  render_plot <- function(plot, title_prefix, title, y_axis_label, frequency, start_date, end_date) {
     # Ensure start_date and end_date are not NULL and are valid dates
     req(input$data_frequency)
-    print("date")
-    print(start_date)
-    print(end_date)
     
     # Check if start_date and end_date are valid and convert if necessary
     if (is.null(start_date) || is.null(end_date)) {
@@ -649,7 +741,7 @@ server <- function(input, output, session) {
     # Render the plot
     plot %>%
       layout(
-        title = paste(title_prefix, title_suffix),
+        title = paste(title_prefix,title),
         xaxis = list(
           title = x_axis_title,
           tickvals = tickvals,
@@ -662,83 +754,94 @@ server <- function(input, output, session) {
       )
   }
 
-  observeEvent(input$forecast_btn, {
-    if(input$data_frequency == "yearly"){
+  # Observe the forecast button click
+observeEvent(input$forecast_btn, {
     city_name <- selected_city()  # Get the selected city from the reactive variable
-
-    # Ensure that the city name is not NULL
-    req(city_name)
-
-    # # Disable the forecast button after it's clicked
-    # shinyjs::disable("forecast_btn")
-
-   # Dynamic query to get historical data for the selected city and data type
-    historical_data_query <- sprintf("
-        SELECT date, %s
-        FROM daily_weather
-        WHERE location = '%s'
-        ORDER BY date ASC", input$data_type_line, city_name)
-
-    # Execute the query and fetch the historical weather data
-    historical_data <- dbGetQuery(db, historical_data_query)
-
-    # Check if the data is not NULL and has rows
-    req(nrow(historical_data) > 0)
-
-    # Ensure the date column is in the correct format
-    historical_data$date <- as.Date(historical_data$date)
-
-    # Extract years and prepare yearly data for linear regression
-    historical_data$year <- as.numeric(format(historical_data$date, "%Y"))
-
-    # Dynamically filter and summarize based on the selected data type
-    data_type_column <- input$data_type_line  # This should be the selected column (e.g., temperature_max)
-
-    # Filter out NA values in the selected data type and year
-    yearly_mean_data <- historical_data %>%
-      filter(!is.na(.data[[data_type_column]]) & !is.na(year)) %>%
-      group_by(year) %>%
-      summarize(mean_value = mean(.data[[data_type_column]], na.rm = TRUE))
-
-    # Check if yearly_mean_data is empty
-    if (nrow(yearly_mean_data) == 0) {
-        showNotification("No valid temperature data found for the selected city.", type = "error")
-        return()  # Exit if no valid data
+    compare_cities <- input$city_compare
+    
+    # Toggle the forecast state
+    if (show_forecast() == 0) {
+        show_forecast(1)  # Set to 1 to indicate the forecast should be shown
+        updateActionButton(session, "forecast_btn", label = "Hide Forecasted Data")
+        
+        # Ensure that the city name is not NULL
+        req(city_name)
+        
+        # Dynamic query to get historical data for the selected city and data type
+        historical_data_query <- sprintf("
+            SELECT date, %s
+            FROM daily_weather
+            WHERE location = '%s'
+            ORDER BY date ASC", input$data_type_line, city_name)
+        
+        # Execute the query and fetch the historical weather data
+        historical_data <- dbGetQuery(db, historical_data_query)
+        
+        # Check if the data is not NULL and has rows
+        req(nrow(historical_data) > 0)
+        
+        # Ensure the date column is in the correct format
+        historical_data$date <- as.Date(historical_data$date)
+        
+        # Extract years and prepare yearly data for linear regression
+        historical_data$year <- as.numeric(format(historical_data$date, "%Y"))
+        
+        # Dynamically filter and summarize based on the selected data type
+        data_type_column <- input$data_type_line  # This should be the selected column (e.g., temperature_max)
+        
+        # Filter out NA values in the selected data type and year
+        yearly_mean_data <- historical_data %>%
+            filter(!is.na(.data[[data_type_column]]) & !is.na(year)) %>%
+            group_by(year) %>%
+            summarize(mean_value = mean(.data[[data_type_column]], na.rm = TRUE))
+        
+        # Check if yearly_mean_data is empty
+        if (nrow(yearly_mean_data) == 0) {
+            showNotification("No valid temperature data found for the selected city.", type = "error")
+            return()  # Exit if no valid data
+        }
+        
+        # Check if there are enough data points
+        if (nrow(yearly_mean_data) < 2) {
+            showNotification("Not enough data points to perform forecasting.", type = "error");
+            return()  # Exit if not enough data
+        }
+        
+        # Train linear regression model
+        model <- lm(mean_value ~ year, data = yearly_mean_data)
+        
+        # Create a future years data frame for prediction up to the selected forecast year
+        forecast_year <- input$forecast_year  # Get the selected forecast year
+        future_years <- data.frame(year = seq(max(yearly_mean_data$year), max(yearly_mean_data$year)+100, by = 20))
+        future_years$predicted_temp <- predict(model, newdata = future_years)
+        
+        labels <- generate_title_and_labels(data_type_column)
+        title <- labels$title_suffix
+        y_label <- labels$y_axis_label
+        
+        # Render the Plotly graph for forecasting
+        output$city_plot <- renderPlotly({
+            plot_ly() %>%
+                add_trace(data = yearly_mean_data, x = ~year, y = ~mean_value, type = "scatter", mode = "markers", name = "Historical Data", marker = list(color = 'blue')) %>%
+                add_trace(data = future_years, x = ~year, y = ~predicted_temp, type = "scatter", mode = "markers+lines", name = "Forecasted Data", marker = list(color = 'red')) %>%
+                layout(title = paste("Forecast", title),
+                       xaxis = list(title = "Year"),
+                       yaxis = list(title = y_label),
+                       showlegend = TRUE)
+        })
+        
+        shinyjs::runjs('
+            $("#mini-window").css("width", "750px")
+            $("#city_plot").css("width", "730px")
+        ')
+        
+    } else {
+        show_forecast(0)  # Set to 0 to hide forecasted data
+        updateActionButton(session, "forecast_btn", label = "Show Forecasted Data")
+        output$city_plot <- renderPlotly(NULL)  # Clear the plot if forecast is hidden
+        handle_city_comparison(selected_city(), input$city_compare)
     }
-
-    # Check if there are enough data points
-    if (nrow(yearly_mean_data) < 2) {
-        showNotification("Not enough data points to perform forecasting.", type = "error");
-        return()  # Exit if not enough data
-    }
-
-    # Train linear regression model
-    model <- lm(mean_value ~ year, data = yearly_mean_data)
-
-    # Create a future years data frame for prediction up to the selected forecast year
-    forecast_year <- input$forecast_year  # Get the selected forecast year
-    future_years <- data.frame(year = seq(max(yearly_mean_data$year), max(yearly_mean_data$year)+100, by = 20))
-    future_years$predicted_temp <- predict(model, newdata = future_years)
-
-    labels <- generate_title_and_labels(data_type_column)
-    title <- labels$title_suffix
-    y_label <-labels$y_axis_label
-
-    # Render the Plotly graph for forecasting
-    output$city_plot <- renderPlotly({
-        plot_ly() %>%
-            add_trace(data = yearly_mean_data, x = ~year, y = ~mean_value, type = "scatter", mode = "markers", name = "Historical Data", marker = list(color = 'blue')) %>%
-            add_trace(data = future_years, x = ~year, y = ~predicted_temp, type = "scatter", mode = "markers+lines", name = "Forecasted Data", marker = list(color = 'red')) %>%
-            layout(title = paste("Forecast", title),
-                   xaxis = list(title = "Year"),
-                   yaxis = list(title = y_label),
-                   showlegend = TRUE)
-    })
-    shinyjs::runjs('
-        $("#mini-window").css("width", "750px")
-        $("#city_plot").css("width", "730px")
-      ') } 
-  })
+})
 
   # Function to handle the comparison between cities
   handle_city_comparison <- function(city_name, compare_cities) {
@@ -773,36 +876,36 @@ server <- function(input, output, session) {
     }
     else {
         # Ensure the input values are converted to numeric properly
-min_year <- min_year()
-max_year <- max_year()
+    min_year <- min_year()
+    max_year <- max_year()
 
-if (input$data_frequency == "daily") {
-    # Ensure the year, month, and day are converted to numeric before doing operations
-    start_month <- as.numeric(input$start_month)
-    start_day <- as.numeric(input$start_day)
-    start_year <- as.numeric(input$start_year)
-    
-    end_month <- as.numeric(input$end_month)
-    end_day <- as.numeric(input$end_day)
-    end_year <- as.numeric(input$end_year)
+    if (input$data_frequency == "daily") {
+        # Ensure the year, month, and day are converted to numeric before doing operations
+        start_month <- as.numeric(input$start_month)
+        start_day <- as.numeric(input$start_day)
+        start_year <- as.numeric(input$start_year)
+        
+        end_month <- as.numeric(input$end_month)
+        end_day <- as.numeric(input$end_day)
+        end_year <- as.numeric(input$end_year)
 
-    max_start <- get_days_in_month(start_month, start_year, latest_data)$max_date
-    max_end <- get_days_in_month(end_month, end_year, latest_data)$max_date
+        max_start <- get_days_in_month(start_month, start_year, latest_data)$max_date
+        max_end <- get_days_in_month(end_month, end_year, latest_data)$max_date
 
-    # Logic to handle when start_day is greater than end_day, and start_month == end_month, and start_year == end_year
-    if (start_day > end_day && start_month == end_month && start_year == end_year) {
-        # Case when start_day is the last day of the month and end_day is the first day of the next month
-        if (start_day == max_start && end_day == 1) {
-            start_day <- 1 
-            end_day <- max_end  
-            fixed(1)  # Mark as adjusted
+        # Logic to handle when start_day is greater than end_day, and start_month == end_month, and start_year == end_year
+        if (start_day > end_day && start_month == end_month && start_year == end_year) {
+            # Case when start_day is the last day of the month and end_day is the first day of the next month
+            if (start_day == max_start && end_day == 1) {
+                start_day <- 1 
+                end_day <- max_end  
+                fixed(1)  # Mark as adjusted
 
-        # Case when end_day is the first day of the month, but start_day is not the last day
-        } else{
-            end_day <- min(max_end, start_day + 1)
-            fixed(1)
-        }
-    }
+            # Case when end_day is the first day of the month, but start_day is not the last day
+            } else{
+                end_day <- min(max_end, start_day + 1)
+                fixed(1)
+            }
+          }
 
     # Handle when start_month is greater than end_month and start_year == end_year
     else if (start_month > end_month && start_year == end_year) {
@@ -868,10 +971,7 @@ if (input$data_frequency == "daily") {
     
     end_year <- as.numeric(input$end_year)
     end_month <- as.numeric(input$end_month)
-    print("plot")
-    print(start_year)
-    print(end_year)
-    
+
     first <- first()
     if (first == 1){
     # Handle the case when the start_month is greater than end_month in the same year
@@ -950,7 +1050,7 @@ if (input$data_frequency == "daily") {
                           "yearly" = "YEAR(date)")
     all_cities <- unique(c(city_name, compare_cities))
     if (is.null(compare_cities) || length(compare_cities) == 0) {
-      title_prefix <- "Average"
+      title_prefix <- ""
       # Revert to initial size if no comparison
        shinyjs::runjs('
        $("#mini-window").css("width", "600px");  // Set the pop-up window to its initial size
@@ -978,23 +1078,37 @@ if (input$data_frequency == "daily") {
     # Add traces for each city in the comparison
     for (city in all_cities) {
       req(group_by_column, input$data_type_line, city, start_date, end_date)
-      query_data <- sprintf("
-        SELECT location,
-        %s as time_period,
-        AVG(%s) as data_avg
-        FROM daily_weather
-        WHERE location = '%s' 
-        AND date BETWEEN '%s' AND '%s'
-        GROUP BY location, time_period", 
-                            group_by_column, input$data_type_line, city, start_date, end_date)
-      
+      if (show_var() == 0) {
+          query_data <- sprintf("
+            SELECT location,
+            %s as time_period,
+            AVG(%s) as data_value
+            FROM daily_weather
+            WHERE location = '%s' 
+            AND date BETWEEN '%s' AND '%s'
+            GROUP BY location, time_period", 
+                                group_by_column, input$data_type_line, city, start_date, end_date)
+        
+        # If variance is to be shown, get the variance
+        } else if (show_var() == 1 && (input$data_frequency != 'daily')) {
+          query_data <- sprintf("
+            SELECT location,
+            %s as time_period,
+            VARIANCE(%s) as data_value
+            FROM daily_weather
+            WHERE location = '%s' 
+            AND date BETWEEN '%s' AND '%s'
+            GROUP BY location, time_period", 
+                                group_by_column, input$data_type_line, city, start_date, end_date)
+        }
+       
       city_data <- dbGetQuery(db, query_data)
-      
+
       if (nrow(city_data) > 0) {
         plot <- plot %>%
           add_trace(
             x = city_data$time_period,
-            y = city_data$data_avg,
+            y = city_data$data_value,
             type = "scatter",
             mode = "lines+markers",
             name = city
@@ -1005,7 +1119,7 @@ if (input$data_frequency == "daily") {
     labels <- generate_title_and_labels(input$data_type_line)
     # Render the plot
     output$city_plot <- renderPlotly({
-      render_plot(plot, title_prefix, labels$title_suffix, labels$y_axis_label, input$data_frequency, start_date, end_date)
+      render_plot(plot, title_prefix, labels$title, labels$y_axis_label, input$data_frequency, start_date, end_date)
     })
     
     shinyjs::runjs(' $("#mini-window").css("width", $("#mini-window").prop("scrollWidth") + "100 px"); ')
