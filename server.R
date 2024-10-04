@@ -32,6 +32,7 @@ server <- function(input, output, session) {
   first <- reactiveVal(0)
   show_var <- reactiveVal(0)
   show_forecast <- reactiveVal(0)
+  show_anomaly <- reactiveVal(0)
   open_pop_up <- reactive(0)
   min_year <- reactiveVal(1940) ## NEED TO CHANGE
   max_year <- reactiveVal(2024) 
@@ -282,124 +283,162 @@ server <- function(input, output, session) {
         # Load shinyjs in the UI
     useShinyjs()
 
-   output$comparison_ui <- renderUI({
-  req(input$data_frequency)
-  tagList(
-    div(
-      style = "display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;",
-
-      # Wrap the compare cities dropdown and variance toggle in a flex container
+  output$comparison_ui <- renderUI({
+    req(input$data_frequency)
+    tagList(
       div(
-        style = "display: flex; align-items: center; gap: 10px;",  # Flex container for horizontal layout
-        selectizeInput("city_compare",
-                       "Compare with other cities:", 
-                       choices = cities$lga_name, 
-                       multiple = TRUE, 
-                       selected = NULL, 
-                       options = list(
-                         placeholder = 'Select cities to compare',
-                         plugins = list('remove_button')  # Enables the small cross to remove cities
-                       ),
-                       width = "65%"),  # Adjust width for the dropdown
+        style = "display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;",
 
-        # Toggle button for Show/Hide Variance
+        # Wrap the compare cities dropdown and variance toggle in a flex container
         div(
-          style = "position: relative; margin-top: 30px",
-          actionButton(
-            "variance_btn", 
-            label = "Show Variance", 
-            class = if (input$data_frequency == "yearly" || input$data_frequency == "monthly") "" else "disabled",
-            style = "width: 150px; height:35px; padding: 6px 12px; margin-bottom: 23px; font-size: 12px;",  # Button styling
-            title = if (input$data_frequency == "yearly" || input$data_frequency == "monthly") "" else "The date frequency needs to be set to 'Yearly' or 'Monthly' to enable variance"
-          ),
-          # Hidden tooltip div that shows when the button is disabled
-          conditionalPanel(
-            condition = "input$data_frequency == 'daily'",  # Only show the tooltip when the data frequency is 'daily'
-            div(
-              id = "tooltip_variance",
-              style = "
-                position: absolute; 
-                top: 50%; 
-                left: 20%; 
-                transform: translate(-50%, -100%); /* Adjust positioning to center above the button */
-                background-color: #f8d7da; 
-                color: #721c24; 
-                border: 1px solid #f5c6cb; 
-                padding: 5px; 
-                border-radius: 5px; 
-                font-size: 12px;
-                z-index: 1000; /* Ensure the tooltip appears above other elements */
-                display: none;
-              ",
-              "The date frequency needs to be set to 'Yearly' or 'Monthly' to enable variance"
+          style = "display: flex; align-items: center; gap: 10px;",  # Flex container for horizontal layout
+          selectizeInput("city_compare",
+                        "Compare with other cities:", 
+                        choices = cities$lga_name, 
+                        multiple = TRUE, 
+                        selected = NULL, 
+                        options = list(
+                          placeholder = 'Select cities to compare',
+                          plugins = list('remove_button')  # Enables the small cross to remove cities
+                        ),
+                        width = "65%"),  # Adjust width for the dropdown
+
+          # Toggle button for Show/Hide Variance
+          div(
+            style = "position: relative; margin-top: 30px",
+            actionButton(
+              "variance_btn", 
+              label = "Show Variance", 
+              class = if (input$data_frequency == "yearly" || input$data_frequency == "monthly") "" else "disabled",
+              style = "width: 150px; height:35px; padding: 6px 12px; margin-bottom: 23px; font-size: 12px;",  # Button styling
+              title = if (input$data_frequency == "yearly" || input$data_frequency == "monthly") "" else "The date frequency needs to be set to 'Yearly' or 'Monthly' to enable variance"
+            ),
+            # Hidden tooltip div that shows when the button is disabled
+            conditionalPanel(
+              condition = "input$data_frequency == 'daily'",  # Only show the tooltip when the data frequency is 'daily'
+              div(
+                id = "tooltip_variance",
+                style = "
+                  position: absolute; 
+                  top: 50%; 
+                  left: 20%; 
+                  transform: translate(-50%, -100%); /* Adjust positioning to center above the button */
+                  background-color: #f8d7da; 
+                  color: #721c24; 
+                  border: 1px solid #f5c6cb; 
+                  padding: 5px; 
+                  border-radius: 5px; 
+                  font-size: 12px;
+                  z-index: 1000; /* Ensure the tooltip appears above other elements */
+                  display: none;
+                ",
+                "The date frequency needs to be set to 'Yearly' or 'Monthly' to enable variance"
+              )
             )
           )
-        )
-      ),
-
-      # Forecast button with the same width (100%) and tooltip handling
-      div(
-        style = "position: relative; width: 100%;",
-        actionButton(
-          "forecast_btn", 
-          "Show Forecasted Data", 
-          class = if (input$data_frequency == "yearly") "" else "disabled",
-          style = "width: 65%; padding: 6px 12px; font-size: 12px;",  # Smaller button with reduced padding and font-size
-          title = if (input$data_frequency == "yearly") "" else "The date frequency needs to be set to 'yearly' to enable forecasting"
         ),
-        # Add a hidden tooltip div to display the message when disabled
-        conditionalPanel(
-          condition = "input$data_frequency != 'yearly'",
-          div(
-            id = "tooltip_forecast",
-            style = "position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; padding: 5px; border-radius: 5px; font-size: 12px; display: none;",
-            "The date frequency needs to be set to 'Yearly' to enable forecasting"
+
+        # Forecast button with the same width (100%) and tooltip handling
+        div(
+          style = "position: relative; width: 100%;",
+          actionButton(
+            "forecast_btn", 
+            "Show Forecasted Data", 
+            class = if (input$data_frequency == "yearly") "" else "disabled",
+            style = "width: 65%; padding: 6px 12px; font-size: 12px;",  # Smaller button with reduced padding and font-size
+            title = if (input$data_frequency == "yearly") "" else "The date frequency needs to be set to 'yearly' to enable forecasting"
+          ),
+          # Add a hidden tooltip div to display the message when disabled
+          conditionalPanel(
+            condition = "input$data_frequency != 'yearly'",
+            div(
+              id = "tooltip_forecast",
+              style = "position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; padding: 5px; border-radius: 5px; font-size: 12px; display: none;",
+              "The date frequency needs to be set to 'Yearly' to enable forecasting"
+            )
+          )
+        ),
+
+        # Anomaly Detection button (similar to the Forecast button)
+        div(
+          style = "position: relative; width: 100%; margin-top: 10px;",  # Add some spacing above this button
+          actionButton(
+            "anomaly_btn", 
+            "Show Anomaly Detection", 
+            class = if (input$data_frequency == "daily" || input$data_frequency == "monthly") "" else "disabled",
+            style = "width: 65%; padding: 6px 12px; font-size: 12px;",  # Smaller button with reduced padding and font-size
+            title = if (input$data_frequency == "daily" || input$data_frequency == "monthly") "" else "The date frequency needs to be set to 'Daily' or 'Monthly' to enable anomaly detection"
+          ),
+          # Add a hidden tooltip div to display the message when disabled
+          conditionalPanel(
+            condition = "input$data_frequency != 'daily' && input$data_frequency != 'monthly'",
+            div(
+              id = "tooltip_anomaly",
+              style = "position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; padding: 5px; border-radius: 5px; font-size: 12px; display: none;",
+              "The date frequency needs to be set to 'Daily' or 'Monthly' to enable anomaly detection"
+            )
           )
         )
       )
     )
-  )
-})
+  })
 
-# jQuery code to show the tooltip when hovering over the disabled button
-shinyjs::runjs("
-  $(document).on('mouseenter', '#forecast_btn.disabled', function() {
-    $('#tooltip_forecast').show();
-  });
-  $(document).on('mouseleave', '#forecast_btn.disabled', function() {
-    $('#tooltip_forecast').hide();
-  });
-  
-  $(document).on('mouseenter', '#variance_btn.disabled', function() {
-    $('#tooltip_variance').show();
-  });
-  $(document).on('mouseleave', '#variance_btn.disabled', function() {
-    $('#tooltip_variance').hide();
-  });
-")
+  # jQuery code to show the tooltip when hovering over the disabled buttons
+  shinyjs::runjs("
+    $(document).on('mouseenter', '#forecast_btn.disabled', function() {
+      $('#tooltip_forecast').show();
+    });
+    $(document).on('mouseleave', '#forecast_btn.disabled', function() {
+      $('#tooltip_forecast').hide();
+    });
 
-# Observe the data frequency and disable the buttons accordingly
-observeEvent(input$data_frequency, {
-  show_var(0)  # Reset variance if daily frequency is selected
-  updateActionButton(session, "variance_btn", label = "Show Variance")  # Reset button to 'Show Variance'
-  if (input$data_frequency == "yearly" || input$data_frequency == "monthly") {
-    shinyjs::enable("variance_btn")  # Enable variance toggle button
-    shinyjs::hide("tooltip_variance")  # Hide the tooltip when enabled
-  } else if (input$data_frequency == "daily")  {
-    shinyjs::disable("variance_btn")  # Disable variance toggle button
-    shinyjs::show("tooltip_variance")  # Show the tooltip when disable
-  }
+    $(document).on('mouseenter', '#anomaly_btn.disabled', function() {
+      $('#tooltip_anomaly').show();
+    });
+    $(document).on('mouseleave', '#anomaly_btn.disabled', function() {
+      $('#tooltip_anomaly').hide();
+    });
 
-  if (input$data_frequency == "yearly") {
-    shinyjs::enable("forecast_btn")  # Enable forecast button
-    shinyjs::hide("tooltip_forecast")  # Hide the tooltip when enabled
-  } else {
-    shinyjs::disable("forecast_btn")  # Disable forecast button
-    shinyjs::show("tooltip_forecast")  # Show the tooltip when disabled
+    $(document).on('mouseenter', '#variance_btn.disabled', function() {
+      $('#tooltip_variance').show();
+    });
+    $(document).on('mouseleave', '#variance_btn.disabled', function() {
+      $('#tooltip_variance').hide();
+    });
+  ")
+
+  # Observe the data frequency and disable the buttons accordingly
+  observeEvent(input$data_frequency, {
+    if (input$data_frequency == "yearly" || input$data_frequency == "monthly") {
+      shinyjs::enable("variance_btn")  # Enable variance toggle button
+      shinyjs::hide("tooltip_variance")  # Hide the tooltip when enabled
+    } else {
+      shinyjs::disable("variance_btn")  # Disable variance toggle button
+      shinyjs::show("tooltip_variance")  # Show the tooltip when disabled
+      show_var(0)  # Reset variance if daily frequency is selected
+      updateActionButton(session, "variance_btn", label = "Show Variance")  # Reset button to 'Show Variance'
+    }
+
+    if (input$data_frequency == "yearly") {
+      shinyjs::enable("forecast_btn")  # Enable forecast button
+      shinyjs::hide("tooltip_forecast")  # Hide the tooltip when enabled
+    } else {
+      shinyjs::disable("forecast_btn")  # Disable forecast button
+      shinyjs::show("tooltip_forecast")  # Show the tooltip when disabled
+    }
+
+    if (input$data_frequency == "daily" || input$data_frequency == "monthly") {
+      shinyjs::enable("anomaly_btn")  # Enable anomaly detection button
+      shinyjs::hide("tooltip_anomaly")  # Hide the tooltip when enabled
+    } else {
+      shinyjs::disable("anomaly_btn")  # Disable anomaly detection button
+      shinyjs::show("tooltip_anomaly")  # Show the tooltip when disabled
+      show_var(0)  # Reset variance if daily frequency is selected
+      updateActionButton(session, "anomaly_btn", label = "Show Anomaly")  # Reset button to 'Show Variance'
+    }
+   })
   }
-})
-   }
-  }
+ }
 
  observeEvent(input$variance_btn, {
   city_name <- selected_city()  # Get the selected city from the reactive variable
@@ -416,10 +455,13 @@ observeEvent(input$data_frequency, {
     handle_city_comparison(city_name, compare_cities)
   }
 })
-
     observeEvent(input$data_frequency, {
-    show_var(0)  # Reset variance if daily frequency is selected
-    updateActionButton(session, "variance_btn", label = "Show Variance")  # Reset button to 'Show Variance'
+    show_var(0)
+    show_anomaly(0)
+    show_forecast(0)
+    updateActionButton(session, "variance_btn", label = "Show Variance")  
+    updateActionButton(session, "anomaly_btn", label = "Show Anomaly")  
+    updateActionButton(session, "forecast_btn", label = "Show Forecast")  
     city_name <- selected_city()  # Get the selected city from the reactive variable
     compare_cities <- input$city_compare
 
@@ -437,6 +479,11 @@ observeEvent(input$data_frequency, {
     })
 
     observeEvent(input$data_type_line,{
+    show_anomaly(0)
+    show_forecast(0)
+    updateActionButton(session, "anomaly_btn", label = "Show Anomaly")  # Reset button to 'Show Variance'
+    updateActionButton(session, "anomaly_btn", label = "Show Anomaly")  # Reset button to 'Show Variance'
+    updateActionButton(session, "forecast_btn", label = "Show Forecast")  # Reset button to 'Show Variance'
     city_name <- selected_city()  # Get the selected city from the reactive variable
     compare_cities <- input$city_compare
     if (!is.null(city_name) && city_name != "") {
@@ -755,7 +802,7 @@ observeEvent(input$data_frequency, {
   }
 
   # Observe the forecast button click
-observeEvent(input$forecast_btn, {
+  observeEvent(input$forecast_btn, {
     city_name <- selected_city()  # Get the selected city from the reactive variable
     compare_cities <- input$city_compare
     
@@ -841,6 +888,169 @@ observeEvent(input$forecast_btn, {
         output$city_plot <- renderPlotly(NULL)  # Clear the plot if forecast is hidden
         handle_city_comparison(selected_city(), input$city_compare)
     }
+  })
+
+ observeEvent(input$anomaly_btn, {
+  # Check if anomaly detection should be enabled
+  if (show_anomaly() == 0) {
+    show_anomaly(1)  # Set to 1 to indicate the anomaly detection should be shown
+    updateActionButton(session, "anomaly_btn", label = "Hide Anomaly Detection")
+    
+    latest_data <- latest()
+    # Get the latest available data year and month from your `latest_data` reactive or variable
+    latest_year <- as.numeric(latest_data$year)
+    latest_month <- as.numeric(latest_data$month)
+    
+    # Define the date range based on the frequency
+    if (input$data_frequency == "daily") {
+      # Daily frequency is limited to 1 year
+      start_date <- sprintf("%s-01-01", latest_year - 1)
+      end_date <- sprintf("%s-%02d-%02d", latest_year, latest_month, 28)  # Assuming 28 as a safe end day for the current month
+      showNotification("Anomaly detection for daily data is limited to the last 1 year.", type = "message")
+      
+    } else if (input$data_frequency == "monthly") {
+      # Monthly frequency is limited to 5 years
+      start_date <- sprintf("%s-01-01", latest_year - 5)
+      end_date <- sprintf("%s-%02d-01", latest_year, latest_month)
+      showNotification("Anomaly detection for monthly data is limited to the last 5 years.", type = "message")
+      
+    } else {
+      # Invalid frequency
+      showNotification("Anomaly detection is only available for daily or monthly data.", type = "error")
+      return()
+    }
+    
+    # Ensure a city is selected
+    city_name <- selected_city()
+    req(city_name)
+    
+    # Construct query based on the selected data type
+    group_by_column <- switch(input$data_frequency,
+                              "daily" = "DATE(date)",
+                              "monthly" = "DATE_FORMAT(date, '%Y-%m')")
+
+    anomaly_query <- sprintf("
+      SELECT location, 
+      %s as time_period, 
+      AVG(%s) as data_value 
+      FROM daily_weather 
+      WHERE location = '%s' 
+      AND date BETWEEN '%s' AND '%s' 
+      GROUP BY location, time_period", 
+      group_by_column, input$data_type_line, city_name, start_date, end_date)
+
+    result <- dbGetQuery(db, anomaly_query)
+    
+    # Ensure that data is available
+    req(nrow(result) > 0)
+
+    # Detect anomalies based on the selected data type
+    if (input$data_type_line == "temperature_max") {
+      result$z_score <- (result$data_value - mean(result$data_value, na.rm = TRUE)) / sd(result$data_value, na.rm = TRUE)
+      df_outliers <- result[result$z_score > 2, ]  # Detect extreme high temperature days
+      print(df_outliers)
+      if (nrow(df_outliers) > 0) {
+        plot <- plot_ly() %>%
+          add_trace(
+            x = df_outliers$time_period,
+            y = df_outliers$data_value,
+            type = "scatter",
+            mode = "markers",
+            marker = list(color = "red"),
+            name = "Extreme Heat Days"
+          )%>%
+            layout(
+              title = "Extreme Heat Days Anomalies",  # Set plot title
+              xaxis = list(
+                title = "Date",  # Label for the x-axis
+                tickangle = -45  # Rotate tick labels for better readability
+              ),
+              yaxis = list(
+                title = "Max Temperature (°C)"  # Label for the y-axis
+              )
+            )
+        output$city_plot <- renderPlotly(plot)
+      } else {
+        showNotification("No extreme heat days detected.", type = "warning")
+        show_anomaly(0)
+        updateActionButton(session, "anomaly_btn", label = "Show Anomalies")
+        output$city_plot <- renderPlotly(NULL)  # Clear the plot if no anomalies found
+        handle_city_comparison(selected_city(), input$city_compare)
+      }
+      
+    } else if (input$data_type_line == "temperature_min") {
+      result$z_score <- (result$data_value - mean(result$data_value, na.rm = TRUE)) / sd(result$data_value, na.rm = TRUE)
+      df_outliers <- result[result$z_score < -1, ]  # Detect extreme cold days
+      
+      if (nrow(df_outliers) > 0) {
+        plot <- plot_ly() %>%
+          add_trace(
+            x = df_outliers$time_period,
+            y = df_outliers$data_value,
+            type = "scatter",
+            mode = "markers",
+            marker = list(color = "blue"),
+            name = "Extreme Cold Days"
+          )%>%
+            layout(
+              title = "Extreme Cold Days Anomalies",  # Set plot title
+              xaxis = list(
+                title = "Date",  # Label for the x-axis
+                tickangle = -45  # Rotate tick labels for better readability
+              ),
+              yaxis = list(
+                title = "Min Temperature (°C)"  # Label for the y-axis
+              )
+            )
+        output$city_plot <- renderPlotly(plot)
+      } else {
+        showNotification("No extreme cold days detected.", type = "warning")
+        show_anomaly(0)
+        updateActionButton(session, "anomaly_btn", label = "Show Anomalies")
+        output$city_plot <- renderPlotly(NULL)
+        handle_city_comparison(selected_city(), input$city_compare)
+      }
+      
+    } else if (input$data_type_line == "rainfall") {
+      result$z_score <- (result$data_value - mean(result$data_value, na.rm = TRUE)) / sd(result$data_value, na.rm = TRUE)
+      df_outliers <- result[result$z_score > 1, ]  # Detect extreme rainfall (floods)
+      
+      if (nrow(df_outliers) > 0) {
+        plot <- plot_ly() %>%
+          add_trace(
+            x = df_outliers$time_period,
+            y = df_outliers$data_value,
+            type = "scatter",
+            mode = "markers",
+            marker = list(color = "blue"),
+            name = "Flood Days"
+          ) %>%
+            layout(
+              title = "Flood Days Anomalies",  # Set plot title
+              xaxis = list(
+                title = "Date",  # Label for the x-axis
+                tickangle = -45  # Rotate tick labels for better readability
+              ),
+              yaxis = list(
+                title = "Min Temperature (°C)"  # Label for the y-axis
+              )
+            )
+        output$city_plot <- renderPlotly(plot)
+      } else {
+        showNotification("No flood anomalies detected.", type = "warning")
+        show_anomaly(0)
+        updateActionButton(session, "anomaly_btn", label = "Show Anomalies")
+        output$city_plot <- renderPlotly(NULL)
+        handle_city_comparison(selected_city(), input$city_compare)
+      }
+    }
+  } else {
+    # Reset the anomaly detection and button label
+    show_anomaly(0)
+    updateActionButton(session, "anomaly_btn", label = "Show Anomaly Detection")
+    output$city_plot <- renderPlotly(NULL)
+    handle_city_comparison(selected_city(), input$city_compare)
+  }
 })
 
   # Function to handle the comparison between cities
@@ -1121,7 +1331,6 @@ observeEvent(input$forecast_btn, {
     output$city_plot <- renderPlotly({
       render_plot(plot, title_prefix, labels$title, labels$y_axis_label, input$data_frequency, start_date, end_date)
     })
-    
     shinyjs::runjs(' $("#mini-window").css("width", $("#mini-window").prop("scrollWidth") + "100 px"); ')
   }
 
