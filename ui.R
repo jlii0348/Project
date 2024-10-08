@@ -142,7 +142,7 @@ ui <- fluidPage(
     div(
       class = "heatmap-container",
       selectInput("heatmap_datatype", NULL,
-                  choices = c("Average Max Temperature" = "temperature_max", "Average Min Temperature" = "temperature_min", "Average Rainfall" = "rainfall")
+                  choices = c("Maximum Temperature" = "temperature_max", "Minimum Temperature" = "temperature_min", "Rainfall" = "rainfall")
       ),
       div(
         class = "date-input-container",
