@@ -225,9 +225,9 @@ server <- function(input, output, session) {
         div(
           style = "display: flex; gap: 10px; align-items: center;",
           selectInput("data_type_line", "Data Type:", 
-                      choices = c("Avg Temperature Max" = "temperature_max", 
-                                  "Avg Temperature Min" = "temperature_min", 
-                                  "Avg Rainfall" = "rainfall"), 
+                      choices = c("Max Temperature" = "temperature_max", 
+                                  "Min Temperature " = "temperature_min", 
+                                  "Rainfall" = "rainfall"), 
                       selected = "temperature_max"),
           selectInput("data_frequency", "Data Frequency:", 
                       choices = c("Daily" = "daily", "Monthly" = "monthly", "Yearly" = "yearly"), 
