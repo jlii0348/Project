@@ -12,16 +12,16 @@ if (!require(dplyr)) install.packages("dplyr", repos = "http://cran.us.r-project
 cities <- st_read("cities_map.geojson")
 
 # connect to database
-# db <- dbConnect(
-#   RMySQL::MySQL(),
-#   host = "localhost",
-#   user = "root",
-#   password = "FIT3161_3163_Proj08", # replace with Ur passwords
-#   dbname = "FIT3161_3163_Proj08"
-# )
+db <- dbConnect(
+  RMySQL::MySQL(),
+  host = "localhost",
+  user = "root",
+  password = "FIT3161_3163_Proj08", # replace with Ur passwords
+  dbname = "FIT3161_3163_Proj08"
+)
 
-db <- dbConnect(RMySQL::MySQL(), dbname = "FIT3161_3163_Proj08", host = "3.25.94.104", 
-                  username = "ds_08", password = "ds_08")
+# db <- dbConnect(RMySQL::MySQL(), dbname = "FIT3161_3163_Proj08", host = "3.25.94.104", 
+#                   username = "ds_08", password = "ds_08")
 # Defining Server Logic
 server <- function(input, output, session) {
   # Reactive value to store the selected city
@@ -30,10 +30,10 @@ server <- function(input, output, session) {
   change_freq <- reactiveVal(0)
   fixed <- reactiveVal(0)
   first <- reactiveVal(0)
+  pop_up <- reactiveVal(0)
   show_var <- reactiveVal(0)
   show_forecast <- reactiveVal(0)
   show_anomaly <- reactiveVal(0)
-  open_pop_up <- reactive(0)
   min_year <- reactiveVal(1940) ## NEED TO CHANGE
   max_year <- reactiveVal(2024) 
   # Show welcome popup
@@ -89,6 +89,8 @@ server <- function(input, output, session) {
       data <- get_latest_city_data(city_name)
       latest(data)
       handle_city_selection(city_name)
+      pop_up(1)
+      print(pop_up())
       if(first() != 0){
         compare_cities <- input$city_compare
         handle_city_comparison(city_name, compare_cities)
@@ -109,6 +111,8 @@ server <- function(input, output, session) {
       data <- get_latest_city_data(city_name)
       latest(data)
       handle_city_selection(city_name)
+      pop_up(1)
+      print(pop_up())
       if(first() != 0){
         compare_cities <- input$city_compare
         handle_city_comparison(city_name, compare_cities)
@@ -419,10 +423,13 @@ server <- function(input, output, session) {
       updateActionButton(session, "variance_btn", label = "Show Variance")  # Reset button to 'Show Variance'
     }
 
-    if (input$data_frequency == "yearly" && first() != 0) {
+    if (input$data_frequency == "yearly" ) {
       shinyjs::enable("forecast_btn")  # Enable forecast button
       shinyjs::hide("tooltip_forecast")  # Hide the tooltip when enabled
-    } else {
+    } else if (pop_up() == 1){
+      shinyjs::disable("forecast_btn")  # Disable forecast button
+      shinyjs::hide("tooltip_forecast")  # Show the tooltip when disabled
+    } else{
       shinyjs::disable("forecast_btn")  # Disable forecast button
       shinyjs::show("tooltip_forecast")  # Show the tooltip when disabled
     }
@@ -1356,6 +1363,7 @@ server <- function(input, output, session) {
     output$date_filter_ui <- renderUI({})
     output$city_plot <- renderPlotly({})
     index_graph(0)
+    pop_up(0)
     shinyjs::hide("mini-window")
     # Clear the highlighted city on the map
     leafletProxy("map", session = session) %>%
