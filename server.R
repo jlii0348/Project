@@ -12,16 +12,16 @@ if (!require(dplyr)) install.packages("dplyr", repos = "http://cran.us.r-project
 cities <- st_read("cities_map.geojson")
 
 # connect to database
-db <- dbConnect(
-  RMySQL::MySQL(),
-  host = "localhost",
-  user = "root",
-  password = "FIT3161_3163_Proj08", # replace with Ur passwords
-  dbname = "FIT3161_3163_Proj08"
-)
+# db <- dbConnect(
+#   RMySQL::MySQL(),
+#   host = "localhost",
+#   user = "root",
+#   password = "FIT3161_3163_Proj08", # replace with Ur passwords
+#   dbname = "FIT3161_3163_Proj08"
+# )
 
-# db <- dbConnect(RMySQL::MySQL(), dbname = "FIT3161_3163_Proj08", host = "3.25.94.104", 
-#                   username = "ds_08", password = "ds_08")
+db <- dbConnect(RMySQL::MySQL(), dbname = "FIT3161_3163_Proj08", host = "3.25.72.174", 
+                  username = "ds_08", password = "ds_08")
 # Defining Server Logic
 server <- function(input, output, session) {
   # Reactive value to store the selected city
@@ -90,7 +90,6 @@ server <- function(input, output, session) {
       latest(data)
       handle_city_selection(city_name)
       pop_up(1)
-      print(pop_up())
       if(first() != 0){
         compare_cities <- input$city_compare
         handle_city_comparison(city_name, compare_cities)
@@ -112,7 +111,6 @@ server <- function(input, output, session) {
       latest(data)
       handle_city_selection(city_name)
       pop_up(1)
-      print(pop_up())
       if(first() != 0){
         compare_cities <- input$city_compare
         handle_city_comparison(city_name, compare_cities)
@@ -432,6 +430,8 @@ server <- function(input, output, session) {
     } else{
       shinyjs::disable("forecast_btn")  # Disable forecast button
       shinyjs::show("tooltip_forecast")  # Show the tooltip when disabled
+      show_forecast(0)  # Reset variance if daily frequency is selected
+      updateActionButton(session, "forecast_btn", label = "Show Forecast")  # Reset button to 'Show Variance'
     }
 
     if (input$data_frequency == "daily" || input$data_frequency == "monthly") {
@@ -440,7 +440,7 @@ server <- function(input, output, session) {
     } else {
       shinyjs::disable("anomaly_btn")  # Disable anomaly detection button
       shinyjs::show("tooltip_anomaly")  # Show the tooltip when disabled
-      show_var(0)  # Reset variance if daily frequency is selected
+      show_anomaly(0)  # Reset variance if daily frequency is selected
       updateActionButton(session, "anomaly_btn", label = "Show Anomaly")  # Reset button to 'Show Variance'
     }
    })
@@ -448,13 +448,17 @@ server <- function(input, output, session) {
  }
 
  observeEvent(input$variance_btn, {
+  show_forecast(0)  # Reset variance if daily frequency is selected
+  updateActionButton(session, "forecast_btn", label = "Show Forecast")  # Reset button to 'Show Variance'
+  show_anomaly(0)  # Reset variance if daily frequency is selected
+  updateActionButton(session, "anomaly_btn", label = "Show Anomaly")  # Reset button to 'Show Variance'
+
   city_name <- selected_city()  # Get the selected city from the reactive variable
   compare_cities <- input$city_compare
   # Toggle the show_var reactive value
   if (show_var() == 0) {
     show_var(1)  # Set to 1 to indicate the variance should be shown
     updateActionButton(session, "variance_btn", label = "Hide Variance")
-    print("here")
     handle_city_comparison(city_name, compare_cities)
   } else {
     show_var(0)  # Set to 0 to indicate the variance should be hidden
@@ -463,14 +467,17 @@ server <- function(input, output, session) {
   }
 })
     observeEvent(input$data_frequency, {
+    # Reset other buttons and states but do not affect the comparison cities
     show_var(0)
     show_anomaly(0)
     show_forecast(0)
     updateActionButton(session, "variance_btn", label = "Show Variance")  
     updateActionButton(session, "anomaly_btn", label = "Show Anomaly")  
     updateActionButton(session, "forecast_btn", label = "Show Forecast")  
-    city_name <- selected_city()  # Get the selected city from the reactive variable
+    
+    # Maintain the cities that are already selected for comparison
     compare_cities <- input$city_compare
+    city_name <- selected_city()  # Get the selected city from the reactive variable
 
     # Set default min and max year (ensure they are valid)
     min_year <- min_year()
@@ -478,19 +485,19 @@ server <- function(input, output, session) {
 
     change_freq(1)
     date_frequency <- input$data_frequency
-
+    updateSelectizeInput(session, "city_compare", selected = compare_cities)
     # Ensure city_name is not NULL before proceeding
     if (!is.null(city_name) && city_name != "") {
-        handle_city_comparison(city_name, compare_cities)
+        handle_city_comparison(city_name, compare_cities)  # Maintain the current city comparisons
     }
-    })
+})
+
 
     observeEvent(input$data_type_line,{
     show_anomaly(0)
     show_forecast(0)
-    updateActionButton(session, "anomaly_btn", label = "Show Anomaly")  # Reset button to 'Show Variance'
-    updateActionButton(session, "anomaly_btn", label = "Show Anomaly")  # Reset button to 'Show Variance'
-    updateActionButton(session, "forecast_btn", label = "Show Forecast")  # Reset button to 'Show Variance'
+    updateActionButton(session, "anomaly_btn", label = "Show Anomaly")  
+    updateActionButton(session, "forecast_btn", label = "Show Forecast")  
     city_name <- selected_city()  # Get the selected city from the reactive variable
     compare_cities <- input$city_compare
     if (!is.null(city_name) && city_name != "") {
@@ -503,8 +510,12 @@ server <- function(input, output, session) {
       city_name <- selected_city()  # Get the selected city from the reactive variable
       compare_cities <- input$city_compare
       latest_data <- latest()  # Get the latest data for comparison
-      # Ensure year values are numeric before comparison
-      start_year <- as.numeric(input$start_year)
+      show_anomaly(0)
+      show_forecast(0)
+      updateActionButton(session, "anomaly_btn", label = "Show Anomaly")  
+      updateActionButton(session, "forecast_btn", label = "Show Forecast")  
+        # Ensure year values are numeric before comparison
+        start_year <- as.numeric(input$start_year)
       end_year <- as.numeric(input$end_year)
       min_year <- min_year()
 
@@ -810,12 +821,17 @@ server <- function(input, output, session) {
 
   # Observe the forecast button click
   observeEvent(input$forecast_btn, {
+    show_var(0)
+    show_anomaly(0)
+    updateActionButton(session, "variance_btn", label = "Show Variance")  
+    updateActionButton(session, "anomaly_btn", label = "Show Anomaly")  
     city_name <- selected_city()  # Get the selected city from the reactive variable
     compare_cities <- input$city_compare
     
     # Toggle the forecast state
     if (show_forecast() == 0) {
         show_forecast(1)  # Set to 1 to indicate the forecast should be shown
+        updateSelectizeInput(session, "city_compare", selected = character(0))
         updateActionButton(session, "forecast_btn", label = "Hide Forecasted Data")
         
         # Ensure that the city name is not NULL
@@ -898,9 +914,14 @@ server <- function(input, output, session) {
   })
 
  observeEvent(input$anomaly_btn, {
+  show_var(0)
+  show_forecast(0)
+  updateActionButton(session, "variance_btn", label = "Show Variance")  
+  updateActionButton(session, "forecast_btn", label = "Show Forecast") 
   # Check if anomaly detection should be enabled
   if (show_anomaly() == 0) {
     show_anomaly(1)  # Set to 1 to indicate the anomaly detection should be shown
+    updateSelectizeInput(session, "city_compare", selected = character(0))
     updateActionButton(session, "anomaly_btn", label = "Hide Anomaly Detection")
     
     latest_data <- latest()
@@ -911,15 +932,14 @@ server <- function(input, output, session) {
     # Define the date range based on the frequency
     if (input$data_frequency == "daily") {
       # Daily frequency is limited to 1 year
-      start_date <- sprintf("%s-01-01", latest_year - 1)
+      start_date <- sprintf("%s-01-01", 1940)
       end_date <- sprintf("%s-%02d-%02d", latest_year, latest_month, 28)  # Assuming 28 as a safe end day for the current month
-      showNotification("Anomaly detection for daily data is limited to the last 1 year.", type = "message")
+      
       
     } else if (input$data_frequency == "monthly") {
       # Monthly frequency is limited to 5 years
-      start_date <- sprintf("%s-01-01", latest_year - 5)
+      start_date <- sprintf("%s-01-01", 1940)
       end_date <- sprintf("%s-%02d-01", latest_year, latest_month)
-      showNotification("Anomaly detection for monthly data is limited to the last 5 years.", type = "message")
       
     } else {
       # Invalid frequency
@@ -947,16 +967,17 @@ server <- function(input, output, session) {
       group_by_column, input$data_type_line, city_name, start_date, end_date)
 
     result <- dbGetQuery(db, anomaly_query)
-    
+    print
     # Ensure that data is available
     req(nrow(result) > 0)
 
     # Detect anomalies based on the selected data type
     if (input$data_type_line == "temperature_max") {
       result$z_score <- (result$data_value - mean(result$data_value, na.rm = TRUE)) / sd(result$data_value, na.rm = TRUE)
-      df_outliers <- result[result$z_score > 2, ]  # Detect extreme high temperature days
-      print(df_outliers)
+      df_outliers <- result[result$z_score > 3, ]  # Detect extreme high temperature days
       if (nrow(df_outliers) > 0) {
+        
+        # Create the plot
         plot <- plot_ly() %>%
           add_trace(
             x = df_outliers$time_period,
@@ -965,17 +986,19 @@ server <- function(input, output, session) {
             mode = "markers",
             marker = list(color = "red"),
             name = "Extreme Heat Days"
-          )%>%
-            layout(
-              title = "Extreme Heat Days Anomalies",  # Set plot title
-              xaxis = list(
-                title = "Date",  # Label for the x-axis
-                tickangle = -45  # Rotate tick labels for better readability
-              ),
-              yaxis = list(
-                title = "Max Temperature (°C)"  # Label for the y-axis
-              )
+          ) %>%
+          layout(
+            title = "Extreme Heat Days Anomalies",  # Set plot title
+            xaxis = list(
+              title = "Date",  # Label for the x-axis
+              tickvals = unique_years,  # Use the custom tick values
+              ticktext = unique_years,  # Display the years as tick text
+              tickangle = -45  # Rotate tick labels for better readability
+            ),
+            yaxis = list(
+              title = "Max Temperature (°C)"  # Label for the y-axis
             )
+          )
         output$city_plot <- renderPlotly(plot)
       } else {
         showNotification("No extreme heat days detected.", type = "warning")
@@ -987,8 +1010,8 @@ server <- function(input, output, session) {
       
     } else if (input$data_type_line == "temperature_min") {
       result$z_score <- (result$data_value - mean(result$data_value, na.rm = TRUE)) / sd(result$data_value, na.rm = TRUE)
-      df_outliers <- result[result$z_score < -1, ]  # Detect extreme cold days
-      
+      df_outliers <- result[result$z_score < -3, ]  # Detect extreme cold days
+            
       if (nrow(df_outliers) > 0) {
         plot <- plot_ly() %>%
           add_trace(
@@ -996,13 +1019,15 @@ server <- function(input, output, session) {
             y = df_outliers$data_value,
             type = "scatter",
             mode = "markers",
-            marker = list(color = "blue"),
+            marker = list(color = "purple"),
             name = "Extreme Cold Days"
           )%>%
             layout(
               title = "Extreme Cold Days Anomalies",  # Set plot title
               xaxis = list(
                 title = "Date",  # Label for the x-axis
+                tickvals = seq(1940, 2024, by = 10),  # Use the custom tick values
+                ticktext = seq(1940, 2024, by = 10),  # Display the years as tick text
                 tickangle = -45  # Rotate tick labels for better readability
               ),
               yaxis = list(
@@ -1020,8 +1045,8 @@ server <- function(input, output, session) {
       
     } else if (input$data_type_line == "rainfall") {
       result$z_score <- (result$data_value - mean(result$data_value, na.rm = TRUE)) / sd(result$data_value, na.rm = TRUE)
-      df_outliers <- result[result$z_score > 1, ]  # Detect extreme rainfall (floods)
-      
+      df_outliers <- result[result$z_score > 3, ]  # Detect extreme rainfall (floods)
+
       if (nrow(df_outliers) > 0) {
         plot <- plot_ly() %>%
           add_trace(
@@ -1036,7 +1061,9 @@ server <- function(input, output, session) {
               title = "Flood Days Anomalies",  # Set plot title
               xaxis = list(
                 title = "Date",  # Label for the x-axis
-                tickangle = -45  # Rotate tick labels for better readability
+                tickangle = -45,  # Rotate tick labels for better readability
+                tickvals = seq(1940, 2024, by = 10),  # Use the custom tick values
+                ticktext = seq(1940, 2024, by = 10)  
               ),
               yaxis = list(
                 title = "Min Temperature (°C)"  # Label for the y-axis
@@ -1342,6 +1369,10 @@ server <- function(input, output, session) {
   }
 
   observeEvent(input$city_compare, {
+  show_var(0)
+  show_anomaly(0)
+  updateActionButton(session, "variance_btn", label = "Show Variance")  
+  updateActionButton(session, "anomaly_btn", label = "Show Anomaly") 
       city_name <- selected_city()  # Get the selected city from the reactive variable
       compare_cities <- input$city_compare
       max_cities <- 5  # Set the maximum number of cities allowed
