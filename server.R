@@ -12,16 +12,16 @@ if (!require(dplyr)) install.packages("dplyr", repos = "http://cran.us.r-project
 cities <- st_read("cities_map.geojson")
 
 # connect to database
-db <- dbConnect(
-  RMySQL::MySQL(),
-  host = "localhost",
-  user = "root",
-  password = "FIT3161_3163_Proj08", # replace with Ur passwords
-  dbname = "FIT3161_3163_Proj08"
-)
+# db <- dbConnect(
+#   RMySQL::MySQL(),
+#   host = "localhost",
+#   user = "root",
+#   password = "FIT3161_3163_Proj08", # replace with Ur passwords
+#   dbname = "FIT3161_3163_Proj08"
+# )
 
-# db <- dbConnect(RMySQL::MySQL(), dbname = "FIT3161_3163_Proj08", host = "54.206.96.221", 
-#                   username = "ds_08", password = "ds_08")
+db <- dbConnect(RMySQL::MySQL(), dbname = "FIT3161_3163_Proj08", host = "3.25.94.104", 
+                  username = "ds_08", password = "ds_08")
 # Defining Server Logic
 server <- function(input, output, session) {
   # Reactive value to store the selected city
@@ -350,7 +350,7 @@ server <- function(input, output, session) {
           ),
           # Add a hidden tooltip div to display the message when disabled
           conditionalPanel(
-            condition = "input$data_frequency != 'yearly'",
+            condition = "input$data_frequency != 'yearly' && first() != 0",
             div(
               id = "tooltip_forecast",
               style = "position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; padding: 5px; border-radius: 5px; font-size: 12px; display: none;",
@@ -419,7 +419,7 @@ server <- function(input, output, session) {
       updateActionButton(session, "variance_btn", label = "Show Variance")  # Reset button to 'Show Variance'
     }
 
-    if (input$data_frequency == "yearly") {
+    if (input$data_frequency == "yearly" && first() != 0) {
       shinyjs::enable("forecast_btn")  # Enable forecast button
       shinyjs::hide("tooltip_forecast")  # Hide the tooltip when enabled
     } else {
