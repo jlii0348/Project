@@ -991,8 +991,8 @@ server <- function(input, output, session) {
             title = "Extreme Heat Days Anomalies",  # Set plot title
             xaxis = list(
               title = "Date",  # Label for the x-axis
-              tickvals = unique_years,  # Use the custom tick values
-              ticktext = unique_years,  # Display the years as tick text
+              tickvals = seq(1940, 2024, by = 10),  # Use the custom tick values
+              ticktext = seq(1940, 2024, by = 10),  # Display the years as tick text
               tickangle = -45  # Rotate tick labels for better readability
             ),
             yaxis = list(
