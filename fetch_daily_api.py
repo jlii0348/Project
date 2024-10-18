@@ -4,13 +4,10 @@ import requests
 import pandas as pd
 
 
-
-
-
 db = mysql.connector.connect(
-    host = "localhost",
-    user = "root",
-    password = "FIT3161_3163_Proj08",
+    host = "3.25.92.96",
+    user = "ds_08",
+    password = "ds_08",
     database = "FIT3161_3163_Proj08" #when running locally for the first time COMMENT this line out and uncomment/run the line below: cursor.execute("CREATE DATABASE FIT3161_3163_Proj08")
 )
 cursor = db.cursor()
@@ -40,16 +37,25 @@ print(i, '%')
 for index, row in dfLocations.iterrows():
 
     weather_data = fetch_daily_data(row['Latitude'], row['Longitude'])
-    sql_stmt = "INSERT INTO daily_weather (date, location,temperature_max,temperature_min,rainfall) VALUES " \
-               + str((weather_data['daily']['time'],row['Official Name Local Government Area'], weather_data['daily']['temperature_2m_max'], weather_data['daily']['temperature_2m_min'], weather_data['daily']['rain_sum']))
+    location = row['Official Name Local Government Area'] = row['Official Name Local Government Area'].replace("'",
+                                                                                                               "") if \
+    row['Official Name Local Government Area'] is not None else 'NULL'
+    latitude = row['Latitude'] if row['Latitude'] is not None else 'NULL'
+    longitude = row['Longitude'] if row['Longitude'] is not None else 'NULL'
+    temperature_max = weather_data['daily']['temperature_2m_max'][0] if weather_data['daily']['temperature_2m_max'][0] is not None else 'NULL'
+    temperature_min = weather_data['daily']['temperature_2m_min'][0] if weather_data['daily']['temperature_2m_min'][0] is not None else 'NULL'
+    rainfall = weather_data['daily']['rain_sum'][0] if weather_data['daily']['rain_sum'][0] is not None else 'NULL'
 
-    print(sql_stmt) #testing
-    #cursor.execute(sql_stmt); #will actually insert into database
+    sql_stmt = "INSERT INTO daily_weather (date, location, longitude, latitude,temperature_max,temperature_min,rainfall) VALUES " + f"('{weather_data['daily']['time'][0]}', '{location}', {longitude}, {latitude}, {temperature_max}, {temperature_min}, {rainfall})"
 
+    #print(sql_stmt) #testing
+    cursor.execute(sql_stmt); #will actually insert into database
+    db.commit()
     if int(index*100/len(dfLocations)) != i:
         i = int(index*100/len(dfLocations))
         print(i, '%')
-#db.commit()
+db.commit()
 end_time = datetime.now().time()
 print(end_time)
 print(start_time, end_time)
+print(str(len(dfLocations)) + " Locations updated for " + str(start_date))

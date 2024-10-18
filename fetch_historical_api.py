@@ -7,16 +7,17 @@ import json
 import mysql.connector #pip install mysql-connector-python
 from datetime import datetime, timedelta
 import requests
+import time
 
 '''
 NOTE: RUN "Localhost_Database_Initialisation" FIRST BEFORE EXECUTING THIS FILE
 '''
 
 db = mysql.connector.connect(
-    host = "localhost",
-    user = "root",
-    password = "FIT3161_3163_Proj08",
-    database = "FIT3161_3163_Proj08"
+    host = "3.25.92.96",
+    user = "ds_08", #edit to your MySQL username
+    password = "ds_08" #Edit to your MySQL password
+    ,database = "FIT3161_3163_Proj08"
 )
 
 cursor = db.cursor()
@@ -35,7 +36,22 @@ def fetch_historical_data(latitude, longitude,start_date=None, end_date=None):
     if response.status_code == 200:
         return response.json()
     else:
-        return f"Error: {response.status_code}"
+        print(response.text)
+        if "minutely" in response.text.lower():
+            print("waiting for a minute...")
+            time.sleep(60+2)
+            return None
+        elif "hourly" in response.text.lower():
+            print("waiting for an hour...")
+            time.sleep((60*60)+2)
+            return None
+        elif "daily" in response.text.lower():
+            print("waiting for a day...")
+            time.sleep((24*(60*60))+2)
+            return None
+        else:
+            exit()
+
 
 
 #weather_data = fetch_historical_data(-36.01193158762528, 148.786320441595, '2024-07-30')
@@ -50,42 +66,77 @@ dfLocations[['Latitude', 'Longitude']] = dfLocations['Geo Point'].str.split(', '
 dfLocations['Latitude'] = dfLocations['Latitude'].astype(float)
 dfLocations['Longitude'] = dfLocations['Longitude'].astype(float)
 
-#print(dfLocations.iloc[1])
-#print(len(dfLocations))
 
+'''sql_stmt = "SELECT DISTINCT location FROM daily_weather"
+cursor.execute(sql_stmt)
+locations = cursor.fetchall()
+#Extract the results into a list (flattening the tuples)
+location_list = [row[0] for row in locations]
+
+
+#print(dfLocations.iloc[1])
+
+
+
+print(len(dfLocations[~dfLocations['Official Name Local Government Area'].str.replace("'", "").isin(location_list)]))
+
+dfLocations = dfLocations[~dfLocations['Official Name Local Government Area'].str.replace("'", "").isin(location_list)]
+'''
+
+#print(dfLocations['Official Name Local Government Area'])
 
 # During localhost testing for using a sample size to reduce runtime
 
 
 #DATABASE INSERTION
+'''weather_data = fetch_historical_data(-37.8107, 144.944,"2024-09-30", "2024-10-05")
+print(weather_data)'''
+
 
 start_time = datetime.now().time()
 print(start_time)
-i = 0
-print(i, '%')
+t = 0
+print(t, '%')
 for index, row in dfLocations.iterrows():
 
-    weather_data = fetch_historical_data(row['Latitude'], row['Longitude'],"2024-01-01","2024-08-11" )
-    sql_stmt = "INSERT INTO daily_weather (date, location,temperature_max,temperature_min,rainfall) VALUES "
-    for i in range(len(weather_data['daily']['time']) - 1):
-        sql_stmt = sql_stmt + str((weather_data['daily']['time'][i], row['Official Name Local Government Area'],
-                                   weather_data['daily']['temperature_2m_max'][i],
-                                   weather_data['daily']['temperature_2m_min'][i],
-                                   weather_data['daily']['rain_sum'][i])) + ", "
-    sql_stmt = sql_stmt + str((weather_data['daily']['time'][i + 1], row['Official Name Local Government Area'],
-                               weather_data['daily']['temperature_2m_max'][i + 1],
-                               weather_data['daily']['temperature_2m_min'][i + 1],
-                               weather_data['daily']['rain_sum'][i + 1]))
+    weather_data = fetch_historical_data(row['Latitude'], row['Longitude'],"1940-01-01", "2024-09-15")
+    while weather_data == None:
+        weather_data = fetch_historical_data(row['Latitude'], row['Longitude'],"1940-01-01", "2024-09-15")
 
+
+    print(index, row['Official Name Local Government Area'])
+    sql_stmt = "INSERT INTO daily_weather (date, location, longitude, latitude, temperature_max, temperature_min, rainfall) VALUES "
+    values = []
+
+    for i in range(len(weather_data['daily']['time'])):
+
+        location = row['Official Name Local Government Area'] = row['Official Name Local Government Area'].replace("'", "") if row['Official Name Local Government Area'] is not None else 'NULL'
+        latitude = row['Latitude'] if row['Latitude'] is not None else 'NULL'
+        longitude = row['Longitude'] if row['Longitude'] is not None else 'NULL'
+        temperature_max = weather_data['daily']['temperature_2m_max'][i] if weather_data['daily']['temperature_2m_max'][
+                                                                                i] is not None else 'NULL'
+        temperature_min = weather_data['daily']['temperature_2m_min'][i] if weather_data['daily']['temperature_2m_min'][
+                                                                                i] is not None else 'NULL'
+        rainfall = weather_data['daily']['rain_sum'][i] if weather_data['daily']['rain_sum'][i] is not None else 'NULL'
+
+        values.append(
+            f"('{weather_data['daily']['time'][i]}', '{location}', {longitude}, {latitude}, {temperature_max}, {temperature_min}, {rainfall})")
+
+    sql_stmt += ", ".join(values) + ";"
+    #print(sql_stmt)
     cursor.execute(sql_stmt);
+    db.commit()
 
-    if int(index*100/len(dfLocations)) != i:
-        i = int(index*100/len(dfLocations))
-        print(i, '%')
+    if int(index*100/len(dfLocations)) != t:
+        t = int(index*100/len(dfLocations))
+        print(t, '%')
+
 db.commit()
 end_time = datetime.now().time()
 print(end_time)
 print(start_time, end_time)
+
+
 
 #DATAFRAME TESTING
 '''start_time = datetime.now().time()
