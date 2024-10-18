@@ -2,7 +2,9 @@ if (!require(shiny)) install.packages("shiny", repos = "http://cran.us.r-project
 if (!require(leaflet)) install.packages("leaflet", repos = "http://cran.us.r-project.org")
 if (!require(shinyjs)) install.packages("shinyjs", repos = "http://cran.us.r-project.org")
 if (!require(plotly)) install.packages("plotly", repos = "http://cran.us.r-project.org")
+if (!require(shinyWidgets)) install.packages("shinyWidgets", repos = "http://cran.us.r-project.org")
 
+# source("mini_pop_up.R")
 # Define UI for application
 ui <- fluidPage(
   useShinyjs(), # Initialize shinyjs
@@ -15,9 +17,13 @@ ui <- fluidPage(
         padding: 0;
       }
       #map {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: 0;
+        left: 0;
         width: 100%;
         height: 100%;
-        position: absolute;
       }
       .leaflet-top.leaflet-left {
         z-index: 1000;
@@ -48,19 +54,19 @@ ui <- fluidPage(
         display: flex;
         flex-direction: column;
         align-items: flex-end;
-        margin-right: 20px; /* Adjust this value as needed */
+        margin-right: 10px; /* Adjust this value as needed */
       }
       .heatmap-container .form-control {
         width: 20px; /* Adjust width to fit content */
         margin-bottom: 0px; /* Add spacing between elements */
       }
       .heatmap-container .btn {
-        padding: 6px 10px; /* Adjust padding for better alignment */
+        padding: 6px px; /* Adjust padding for better alignment */
         margin-top: -10px; /* Move button upwards */
       }
       .date-input-container {
         display: flex;
-        width: 200px;
+        width: 350px;
         gap: 10px; /* Space between month and year select inputs */
         margin-bottom: 0px; /* Add spacing between elements */
         margin-top : -10px;
@@ -68,19 +74,28 @@ ui <- fluidPage(
       .date-input-container .form-control {
         width: 100px; /* Adjust width to fit content */
       }
-
+      .heatmap-toggle-container {
+        display: flex;
+        justify-content: flex-end; /* Aligns the toggle to the right */
+        width: 100%; /* Ensure the container takes full width */
+        text-align: right; /* Align content inside to the right */
+        margin-top: -10px; /* Add some space between the year input and the toggle */
+      }
       #mini-window {
         position: absolute;
-        top: 150%;
+        max-height: 90%;
+        top: 100%;
         left: 50%;
         transform: translate(-50%, -5%);
-        width: 500px;
+        width: 730px;
         background-color: white;
         padding: 10px;
         box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
         z-index: 1001;
         border-radius: 5px;
         display: none;
+        overflow: auto;
+        transition: width 0.5s ease;
       }
       #close-window {
         position: absolute;
@@ -92,10 +107,25 @@ ui <- fluidPage(
         color: #999;
         cursor: pointer;
       }
+      #shiny-notification-panel {
+        position: fixed;
+        top: 80%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 9999;  /* Ensures it's above all other elements */
+        max-width: 300px;
+      }
+      .shiny-notification {
+        text-align: center;  /* Center the text in the notification */
+        font-size: 16px;
+        padding: 10px;
+        border-radius: 8px;
+        box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.1);
+      }
     "))
   ),
   leafletOutput("map", width = "100%", height = "100%"),
-
+  
   # Search box in the top left
   absolutePanel(
     top = 10, left = 10, draggable = TRUE,
@@ -105,34 +135,43 @@ ui <- fluidPage(
       actionButton("search", label = NULL, icon = icon("search"))
     )
   ),
-
+  
   # Heatmap controls in the top right
   absolutePanel(
     top = 10, right = 10, draggable = TRUE,
     div(
       class = "heatmap-container",
       selectInput("heatmap_datatype", NULL,
-        choices = c("Avg Temperature Max", "Avg Temperature Min", "Avg Rainfall")
+                  choices = c("Maximum Temperature" = "temperature_max", "Minimum Temperature" = "temperature_min", "Rainfall" = "rainfall")
       ),
       div(
         class = "date-input-container",
-        selectInput("heatmap_month", NULL,
-          choices = month.name, selected = month.name[1]
-        ),
         selectInput("heatmap_year", NULL,
-          choices = as.character(2020:2025), selected = format(Sys.Date(), "%Y")
-        )
+                    choices = 2014:2024, selected =2024
+        ),
+        selectInput("heatmap_month", NULL,
+                    choices = month.name[1:9], selected = 1
+        ),
+        selectInput("heatmap_date", NULL,
+                    choices = 1:31, selected = 1
+        ),
       ),
-      actionButton("heatmap_show", "Show Heatmap", class = "heatmap-show")
+      div(
+        class = "heatmap-toggle-container",
+        switchInput(inputId = "heatmap_toggle", label = "Heatmap", onLabel = "Hide", offLabel = "Show")
+      )
     )
   ),
-
+  
   # Mini window for displaying city information and comparison options
   absolutePanel(
-    id = "mini-window", top = 100,
-    h4("City Information"),
+    id = "mini-window",
+    top = 100,
     actionButton("close-window", "x", class = "btn-close"),
+    h4("City Information"),
     htmlOutput("city_info"),
+    uiOutput("mini_window_controls"),
+    uiOutput("date_filter_ui"),
     plotlyOutput("city_plot"),
     uiOutput("comparison_ui") # Placeholder for dynamic comparison UI
   )
